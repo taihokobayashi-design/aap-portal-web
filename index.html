@@ -60,6 +60,18 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
 .toast.show{opacity:1}
 .toast.err{background:var(--bad)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.urg{background:var(--bad-soft);color:var(--bad)}
+.items{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.it{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.it .q{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.more{background:none;border:0;color:var(--info);font-weight:600;font-size:13px;min-height:32px;padding:0}
+.iconbtn{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.login{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;padding:32px 24px}
+.login input{height:52px;border:1px solid var(--line);border-radius:10px;padding:0 16px;font-size:22px;letter-spacing:6px;text-align:center}
+.login input:focus{outline:0;border-color:var(--info)}
+.err{color:var(--bad);font-size:13px;min-height:20px}
+.sw.none{background:repeating-linear-gradient(45deg,#f5f7fa,#f5f7fa 6px,#e3e8f0 6px,#e3e8f0 12px)}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);min-height:36px}
 </style>
 </head>
 <body>
@@ -73,7 +85,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   </nav>
 </div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261130.1757-cd9a126';</script>
+<script>window.AAP_BUILD = '261204.1604-b2fe37a';</script>
 <script src="app.js"></script>
 <script>
 (function () {
@@ -81,127 +93,186 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   var A = window.AAP, e = A.esc;
   var MARK = '<svg width="24" height="22" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 0 L40 36 H28 L20 20 L12 36 H0 Z" fill="#d81f26"/></svg>';
   var SEARCH_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7684" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
-  var PIN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2c5aa0" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
-  var PHONE = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>';
-
-  // Version label: live build stamp, or 'ในเครื่อง' when running the copy bundled in the APK
+  var PIN_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2c5aa0" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
+  var REFRESH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
   var VER = /^__/.test(window.AAP_BUILD || '__') ? 'เวอร์ชันในเครื่อง' : 'v' + window.AAP_BUILD;
 
-  var S = { tab: 'po', poF: 'all', poQ: '', dbTab: 'sites', dbQ: '', site: 0 };
-  var hdr = document.getElementById('hdr'), main = document.getElementById('main');
+  var S = { tab: 'po', poF: 'all', poQ: '', open: {}, dbTab: 'sites', dbQ: '', showClosed: false, site: 0, data: null, loading: false };
+  var hdr = document.getElementById('hdr'), main = document.getElementById('main'), nav = document.querySelector('nav');
 
   function toast(msg, isErr) {
     var t = document.getElementById('toast');
     t.textContent = msg; t.className = 'toast show' + (isErr ? ' err' : '');
-    clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast'; }, isErr ? 6000 : 2000);
+    clearTimeout(toast._t); toast._t = setTimeout(function () { t.className = 'toast'; }, isErr ? 6000 : 2200);
   }
-  // Debug: surface any runtime error on screen (useful on the phone)
   window.addEventListener('error', function (ev) { toast('⚠️ ' + ev.message + ' (' + (ev.lineno || '?') + ')', true); console.error('[AAP]', ev.message); });
 
-  function title(emoji, name, sub) {
-    return '<div class="title">' + MARK + '<div class="grow"><h1>' + emoji + ' ' + name + '</h1><span class="sub">' + sub + '</span></div></div>';
+  function updatedLabel() {
+    if (!S.data || !S.data.updated) return VER;
+    var d = new Date(S.data.updated);
+    return 'ข้อมูล ' + A.thDate(S.data.updated.slice(0, 10)) + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ' · ' + VER;
   }
+  function title(emoji, name, sub) {
+    return '<div class="title">' + MARK + '<div class="grow"><h1>' + emoji + ' ' + name + '</h1><span class="sub">' + sub + '</span></div>' +
+      '<button type="button" class="iconbtn" id="refresh" aria-label="โหลดข้อมูลใหม่">' + REFRESH + '</button></div>';
+  }
+  function bindRefresh() { var b = document.getElementById('refresh'); if (b) b.onclick = function () { refresh(true); }; }
   function search(id, ph, val) {
     return '<label class="search">' + SEARCH_IC + '<span class="sr">ค้นหา</span><input id="' + id + '" type="search" placeholder="' + ph + '" value="' + e(val) + '"></label>';
   }
-  function bindSearch(id, key, renderFn) {
-    var el = document.getElementById(id);
-    el.addEventListener('input', function () { S[key] = el.value; renderFn(); });
+  function bindSearch(id, key, fn) { var el = document.getElementById(id); el.addEventListener('input', function () { S[key] = el.value; fn(); }); }
+  function empty(msg, sub) { return '<div class="card empty"><span class="b">' + msg + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'; }
+
+  // ---------- PIN login ----------
+  function renderLogin(msg) {
+    nav.style.display = 'none';
+    hdr.innerHTML = '<div class="title">' + MARK + '<div class="grow"><h1>AAP-Portal</h1><span class="sub">' + e(VER) + '</span></div></div>';
+    main.innerHTML = '<form class="login" id="login"><div class="grow" style="gap:4px"><span class="b" style="font-size:17px">ใส่ PIN เพื่อเข้าใช้งาน</span>' +
+      '<span class="sub">ใส่ครั้งเดียว เครื่องนี้จะจำไว้</span></div>' +
+      '<label class="sr" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" required>' +
+      '<div class="err" id="pinerr">' + e(msg || '') + '</div><button class="cta" type="submit" style="background:var(--ink)">เข้าใช้งาน</button></form>';
+    var f = document.getElementById('login');
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      var pin = document.getElementById('pin').value.trim();
+      document.getElementById('pinerr').textContent = 'กำลังตรวจสอบ…';
+      A.load(pin, { fresh: true }).then(function (d) { A.setPin(pin); S.data = d; nav.style.display = ''; go(S.tab, true); toast('เข้าใช้งานแล้ว'); })
+        .catch(function (err) { document.getElementById('pinerr').textContent = err.message; });
+    };
+    setTimeout(function () { var p = document.getElementById('pin'); if (p) p.focus(); }, 50);
   }
 
-  // ---------- 1. PO List ----------
+  // ---------- data loading ----------
+  function refresh(fresh) {
+    var pin = A.getPin();
+    if (!pin) { renderLogin(); return; }
+    if (S.loading) return;
+    S.loading = true;
+    var b = document.getElementById('refresh'); if (b) b.style.opacity = '.4';
+    A.load(pin, { fresh: fresh }).then(function (d) {
+      S.data = d; S.loading = false; go(S.tab, true);
+      if (fresh) toast('อัปเดตข้อมูลแล้ว');
+    }).catch(function (err) {
+      S.loading = false; if (b) b.style.opacity = '';
+      if (err.code === 'pin') { A.setPin(''); renderLogin('PIN เปลี่ยนแล้ว กรุณาใส่ใหม่'); return; }
+      if (S.data) toast('ออฟไลน์ — แสดงข้อมูลล่าสุดที่เคยโหลด (' + err.message + ')', true);
+      else main.innerHTML = empty('โหลดข้อมูลไม่ได้', e(err.message) + ' — แตะ ↻ เพื่อลองใหม่');
+    });
+  }
+
+  // ---------- 1. PO ----------
   function renderPO() {
-    var c = A.countByStatus(A.POS);
+    var pos = S.data.pos, c = A.countByStatus(pos);
     var keys = [['all', 'ทั้งหมด']].concat(Object.keys(A.STATUS).map(function (k) { return [k, k]; }));
-    hdr.innerHTML = title('🎨', 'PO สั่งสี', c.all + ' ใบ · ข้อมูลตัวอย่าง · ' + e(VER)) +
-      search('q-po', 'ค้นหาเลข PO, ไซท์, บริษัทสี', S.poQ) +
+    hdr.innerHTML = title('🎨', 'PO สั่งสี', e(updatedLabel())) + search('q-po', 'ค้นหาเลข PO, ไซท์, สินค้า, รหัสสี', S.poQ) +
       '<div class="pills">' + keys.map(function (k) {
         return '<button type="button" class="pill' + (S.poF === k[0] ? ' on' : '') + '" data-f="' + e(k[0]) + '">' + e(k[1]) + ' <span style="opacity:.75">' + c[k[0]] + '</span></button>';
       }).join('') + '</div>';
     hdr.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { S.poF = b.getAttribute('data-f'); renderPO(); }; });
-    bindSearch('q-po', 'poQ', renderPOList);
+    bindSearch('q-po', 'poQ', renderPOList); bindRefresh();
     renderPOList();
   }
   function renderPOList() {
-    var list = A.filterPOs(A.POS, S.poF, S.poQ);
-    if (!list.length) { main.innerHTML = '<div class="card empty"><span class="b">ไม่พบ PO ครับ</span><span class="sub">ลองเลือก “ทั้งหมด” หรือเปลี่ยนคำค้นหา</span></div>'; return; }
-    main.innerHTML = list.map(function (p) {
-      var s = A.STATUS[p.status];
+    var list = A.filterPOs(S.data.pos, S.poF, S.poQ);
+    if (!list.length) { main.innerHTML = empty('ไม่พบ PO ครับ', 'ลองเลือก “ทั้งหมด” หรือเปลี่ยนคำค้นหา'); return; }
+    var shown = list.slice(0, S.poLimit || 60);
+    main.innerHTML = shown.map(function (p) {
+      var s = A.STATUS[p.status] || A.STATUS['สั่งแล้ว'];
       var steps = [1, 2, 3].map(function (n) { return '<span' + (s.n >= n ? ' style="background:' + s.fg + '"' : '') + '></span>'; }).join('');
-      return '<article class="card"><div class="row"><div class="grow"><span class="sub mono">' + e(p.no) + '</span><span class="b">' + e(p.site) + '</span></div>' +
-        '<span class="tag" style="background:' + s.bg + ';color:' + s.fg + '">' + e(p.status) + '</span></div>' +
+      var dd = p.status !== 'ส่งแล้ว' ? A.daysUntil(p.due) : null;
+      var dueTxt = p.due ? 'กำหนดส่ง ' + A.thDate(p.due) + (dd !== null ? (dd < 0 ? ' · เลย ' + (-dd) + ' วัน' : dd === 0 ? ' · วันนี้' : '') : '') : '';
+      var urgent = p.urgency && p.urgency !== 'ปกติ' && p.status !== 'ส่งแล้ว';
+      var open = !!S.open[p.key];
+      var items = open ? '<div class="items">' + p.items.map(function (i) {
+        return '<div class="it"><span>' + (i.shipped ? '✓ ' : '') + e(i.product) + (i.code ? ' <span class="sub mono">' + e(i.code) + '</span>' : '') + '</span><span class="q">' + A.fmt(i.qty) + ' × ' + e(i.size) + '</span></div>';
+      }).join('') + (p.note ? '<span class="sub">หมายเหตุ: ' + e(p.note) + '</span>' : '') + '</div>' : '';
+      return '<article class="card"><div class="row"><div class="grow"><span class="sub mono">PO ' + e(p.no) + '</span><span class="b">' + e(p.site) + '</span></div>' +
+        '<div style="display:flex;gap:4px;flex-shrink:0">' + (urgent ? '<span class="tag urg">' + e(p.urgency) + '</span>' : '') +
+        '<span class="tag" style="background:' + s.bg + ';color:' + s.fg + '">' + e(p.status) + '</span></div></div>' +
         '<div class="g3"><div class="grow"><span class="lb">บริษัทสี</span><span class="vl">' + e(p.brand) + '</span></div>' +
-        '<div class="grow"><span class="lb">รายการ</span><span class="vl">' + p.items + ' รายการ</span></div>' +
-        '<div class="grow"><span class="lb">ส่งที่</span><span class="vl">' + e(p.to) + '</span></div></div>' +
+        '<div class="grow"><span class="lb">รายการ</span><span class="vl">' + p.items.length + (p.status === 'สั่งแล้ว' && p.shippedCount ? ' (ส่ง ' + p.shippedCount + ')' : '') + '</span></div>' +
+        '<div class="grow"><span class="lb">ส่งที่</span><span class="vl">' + e(p.to || '-') + '</span></div></div>' +
         '<div class="steps">' + steps + '</div>' +
-        '<div class="row" style="align-items:center"><span class="lb">' + e(p.when) + '</span><a href="#" data-po="' + e(p.no) + '" style="font-size:13px;font-weight:600">ดูรายละเอียด ›</a></div></article>';
-    }).join('');
-    main.querySelectorAll('[data-po]').forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); toast('หน้ารายละเอียด ' + a.getAttribute('data-po') + ' — เร็วๆ นี้'); }; });
+        '<div class="row" style="align-items:center"><span class="lb"' + (dd !== null && dd < 0 ? ' style="color:var(--bad);font-weight:700"' : '') + '>สั่ง ' + e(A.thDate(p.ordered)) + (dueTxt ? ' · ' + e(dueTxt) : '') + '</span>' +
+        '<button type="button" class="more" data-k="' + e(p.key) + '" aria-expanded="' + open + '">' + (open ? 'ซ่อน' : 'ดูรายการ ›') + '</button></div>' + items + '</article>';
+    }).join('') + (list.length > shown.length ? '<button type="button" class="pill" id="more" style="align-self:center">แสดงเพิ่ม (' + (list.length - shown.length) + ')</button>' : '');
+    main.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-k'); S.open[k] = !S.open[k]; renderPOList(); }; });
+    var m = document.getElementById('more'); if (m) m.onclick = function () { S.poLimit = (S.poLimit || 60) + 60; renderPOList(); };
   }
 
   // ---------- 2. ฐานข้อมูลกลาง ----------
   function renderDB() {
-    var tabs = [['sites', 'ไซท์งาน'], ['colors', 'สี'], ['vendors', 'บริษัทสี']];
-    hdr.innerHTML = title('🗂️', 'ฐานข้อมูลกลาง', 'ข้อมูลหลักที่ทุกระบบใช้ร่วมกัน') +
-      search('q-db', 'ค้นหาไซท์, รหัสสี, บริษัท', S.dbQ) +
+    var tabs = [['sites', 'ไซท์งาน'], ['colors', 'สี'], ['drops', 'จุดส่งของ']];
+    hdr.innerHTML = title('🗂️', 'ฐานข้อมูลกลาง', e(updatedLabel())) + search('q-db', 'ค้นหาไซท์, สี, จุดส่ง', S.dbQ) +
       '<div class="seg" role="tablist">' + tabs.map(function (t) {
-        return '<button type="button" role="tab" class="' + (S.dbTab === t[0] ? 'on' : '') + '" data-d="' + t[0] + '">' + t[1] + '</button>';
+        return '<button type="button" role="tab" aria-selected="' + (S.dbTab === t[0]) + '" class="' + (S.dbTab === t[0] ? 'on' : '') + '" data-d="' + t[0] + '">' + t[1] + '</button>';
       }).join('') + '</div>';
     hdr.querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { S.dbTab = b.getAttribute('data-d'); renderDB(); }; });
-    bindSearch('q-db', 'dbQ', renderDBList);
+    bindSearch('q-db', 'dbQ', renderDBList); bindRefresh();
     renderDBList();
   }
-  function has(q, arr) { q = q.toLowerCase().trim(); return !q || arr.some(function (f) { return String(f).toLowerCase().indexOf(q) !== -1; }); }
+  function has(q, arr) { q = q.toLowerCase().trim(); return !q || arr.some(function (f) { return String(f || '').toLowerCase().indexOf(q) !== -1; }); }
   function renderDBList() {
-    var q = S.dbQ, html = '';
+    var D = S.data, q = S.dbQ, html = '';
     if (S.dbTab === 'sites') {
-      var sites = A.SITES.filter(function (s) { return has(q, [s.name, s.client].concat(s.drops)); });
-      html = '<span class="sub" style="padding:0 4px">' + sites.length + ' ไซท์ที่เปิดอยู่</span>' + sites.map(function (s) {
-        return '<article class="card"><div class="row"><div class="grow"><span class="b">' + e(s.name) + '</span><span class="sub">' + e(s.client) + ' · ' + e(s.ref) + '</span></div>' +
-          '<span class="tag" style="background:var(--info-soft);color:var(--info)">' + e(s.state) + '</span></div>' +
-          '<div class="g2"><div class="stat"><span class="lb">คนงาน</span><b>' + s.workers + '</b></div><div class="stat"><span class="lb">PO ค้าง</span><b>' + A.openPoCount(A.POS, s.name) + '</b></div></div>' +
-          '<div class="grow" style="gap:4px"><span class="lb">จุดส่งสี</span>' + s.drops.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;font-size:13px">' + PIN + e(d) + '</div>'; }).join('') + '</div></article>';
-      }).join('');
+      var sites = D.sites.filter(function (s) { return (S.showClosed || s.active) && has(q, [s.name, s.client, s.nick, s.code, s.address]); });
+      html = '<label class="chk"><input type="checkbox" id="closed"' + (S.showClosed ? ' checked' : '') + '> แสดงไซท์ที่ปิดแล้วด้วย · ' + sites.length + ' ไซท์</label>' +
+        sites.map(function (s) {
+          var drops = D.drops.filter(function (d) { return d.site === s.name; });
+          return '<article class="card"><div class="row"><div class="grow"><span class="b">' + e(s.name) + '</span><span class="sub">' + e([s.client, s.code, s.nick].filter(Boolean).join(' · ')) + '</span></div>' +
+            '<span class="tag" style="' + (s.active ? 'background:var(--info-soft);color:var(--info)' : 'background:var(--bg);color:var(--dim)') + '">' + (s.active ? 'เปิดอยู่' : 'ปิดแล้ว') + '</span></div>' +
+            (s.address ? '<span class="sub">' + e(s.address) + '</span>' : '') +
+            '<div class="g2"><div class="stat"><span class="lb">PO ยังไม่ส่ง</span><b>' + A.openPoCount(D.pos, s.name) + '</b></div><div class="stat"><span class="lb">จุดส่งของ</span><b>' + drops.length + '</b></div></div>' +
+            (drops.length ? '<div class="grow" style="gap:4px">' + drops.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;font-size:13px">' + PIN_IC + e(d.name) + '</div>'; }).join('') + '</div>' : '') + '</article>';
+        }).join('');
     } else if (S.dbTab === 'colors') {
-      html = A.BRANDS.map(function (b) {
-        var cs = b.colors.filter(function (c) { return has(q, [b.name, c.name, c.code]); });
-        if (!cs.length) return '';
-        return '<section class="card"><div class="row" style="align-items:center"><span class="b sub">' + e(b.name) + '</span><span class="tag" style="background:var(--bg);color:var(--ink)">' + cs.length + '</span></div>' +
-          cs.map(function (c) { return '<div class="item"><div class="itemrow"><span class="sw" style="background:' + e(c.hex) + '"></span><div class="grow"><span style="font-weight:600">' + e(c.name) + '</span><span class="sub mono">' + e(c.code) + '</span></div><span class="sub">' + e(c.type) + '</span></div></div>'; }).join('') + '</section>';
+      var prods = D.products.filter(function (p) { return has(q, [p.brand, p.name, p.type]); });
+      html = A.groupBy(prods, 'brand').map(function (g) {
+        return '<section class="card"><div class="row" style="align-items:center"><span class="b sub">' + e(g.key) + '</span><span class="tag" style="background:var(--bg);color:var(--ink)">' + g.items.length + '</span></div>' +
+          g.items.map(function (p) {
+            return '<div class="item"><div class="itemrow"><div class="grow"><span style="font-weight:600">' + e(p.name) + '</span><span class="sub">' + e([p.type, p.size ? p.size + ' GL' : '', p.coverage ? 'ครอบคลุม ' + p.coverage + ' ตร.ม.' : ''].filter(Boolean).join(' · ')) + '</span></div></div></div>';
+          }).join('') + '</section>';
       }).join('');
     } else {
-      html = A.VENDORS.filter(function (v) { return has(q, [v.name, v.contact]); }).map(function (v) {
-        return '<article class="card" style="flex-direction:row;align-items:center;gap:12px"><span class="ini">' + e(v.ini) + '</span><div class="grow"><span class="b">' + e(v.name) + '</span><span class="sub">' + e(v.contact) + ' · เครดิต ' + e(v.credit) + '</span></div>' +
-          '<a class="ic" href="' + (v.tel ? 'tel:' + e(v.tel) : '#') + '" data-tel="' + e(v.tel) + '" aria-label="โทรหา ' + e(v.name) + '">' + PHONE + '</a></article>';
+      var drops = D.drops.filter(function (d) { return has(q, [d.site, d.name, d.address]); });
+      html = drops.map(function (d) {
+        var map = d.geo ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.geo) : '';
+        return '<article class="card" style="flex-direction:row;align-items:center;gap:12px"><div class="grow"><span class="b">' + e(d.name) + '</span><span class="sub">' + e(d.site) + '</span>' +
+          (d.address ? '<span class="sub">' + e(d.address) + '</span>' : '') + '</div>' +
+          (map ? '<a class="iconbtn" href="' + e(map) + '" aria-label="เปิดแผนที่ ' + e(d.name) + '">' + PIN_IC + '</a>' : '') + '</article>';
       }).join('');
     }
-    main.innerHTML = html || '<div class="card empty"><span class="b">ไม่พบข้อมูลครับ</span></div>';
-    main.querySelectorAll('[data-tel=""]').forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); toast('ยังไม่ได้ใส่เบอร์โทรครับ'); }; });
+    main.innerHTML = html || empty('ไม่พบข้อมูลครับ');
+    var c = document.getElementById('closed'); if (c) c.onchange = function () { S.showClosed = c.checked; renderDBList(); };
   }
 
   // ---------- 3. สีของโครงการ ----------
   function renderPC() {
-    hdr.innerHTML = title('🪣', 'สีของโครงการ', 'สีที่ใช้ในแต่ละไซท์ พร้อมยอดสั่งและยอดใช้') +
-      '<div class="pills">' + A.PROJECT_COLORS.map(function (p, i) {
+    var list = S.data.projectColors;
+    if (S.site >= list.length) S.site = 0;
+    hdr.innerHTML = title('🪣', 'สีของโครงการ', e(updatedLabel())) +
+      '<div class="pills">' + list.map(function (p, i) {
         return '<button type="button" class="pill' + (S.site === i ? ' on' : '') + '" data-s="' + i + '">' + e(p.site) + '</button>';
       }).join('') + '</div>';
     hdr.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () { S.site = Number(b.getAttribute('data-s')); renderPC(); }; });
-    var cs = A.PROJECT_COLORS[S.site].colors, t = A.siteTotals(cs);
-    function kpi(l, n, col) { return '<div class="kpi"><span class="lb b">' + l + '</span><span class="n"' + (col ? ' style="color:' + col + '"' : '') + '>' + A.fmt(n) + '<span class="u"> L</span></span></div>'; }
-    main.innerHTML = '<div class="g3">' + kpi('สั่งแล้ว', t.ordered) + kpi('ใช้แล้ว', t.used) + kpi('คงเหลือ', t.left, 'var(--good)') + '</div>' +
-      '<section class="card"><div class="row" style="align-items:center"><span class="b sub">สีที่ใช้ในไซท์นี้</span><span class="tag" style="background:var(--bg);color:var(--ink)">' + cs.length + ' สี</span></div>' +
-      cs.map(function (c) {
-        var st = A.colorStats(c);
-        return '<div class="item"><div class="itemrow"><span class="sw" style="background:' + e(c.hex) + '"></span><div class="grow"><span class="b">' + e(c.name) + '</span><span class="sub">' + e(c.brand) + ' · <span class="mono">' + e(c.code) + '</span></span><span class="sub">' + e(c.zone) + '</span></div>' +
-          (st.low ? '<span class="tag" style="background:var(--bad-soft);color:var(--bad)">ใกล้หมด</span>' : '') + '</div>' +
-          '<div class="bar"><div style="width:' + st.pct + '%' + (st.low ? ';background:var(--bad)' : '') + '"></div></div>' +
-          '<div class="row sub"><span>ใช้ ' + A.fmt(c.used) + ' / สั่ง ' + A.fmt(c.ordered) + ' L</span><span class="b" style="color:var(--ink)">เหลือ ' + A.fmt(st.left) + ' L</span></div></div>';
-      }).join('') + '</section>' +
-      '<button type="button" class="cta" id="newpo">🎨 ออก PO สั่งสี</button>';
-    document.getElementById('newpo').onclick = function () { go('po'); toast('ฟอร์มออก PO — เร็วๆ นี้'); };
+    bindRefresh();
+    if (!list.length) { main.innerHTML = empty('ยังไม่มีข้อมูลสีของไซท์ที่เปิดอยู่'); return; }
+    var pc = list[S.site], sum = A.colorSummary(pc.colors);
+    function kpi(l, n, col) { return '<div class="kpi"><span class="lb b">' + l + '</span><span class="n"' + (col ? ' style="color:' + col + '"' : '') + '>' + A.fmt(n) + '</span></div>'; }
+    main.innerHTML = '<div class="g3">' + kpi('สีทั้งหมด', sum.total) + kpi('สั่งแล้ว', sum.ordered, 'var(--good)') + kpi('ยังไม่เคยสั่ง', sum.notOrdered, sum.notOrdered ? 'var(--bad)' : '') + '</div>' +
+      '<section class="card"><div class="row" style="align-items:center"><span class="b sub">สีที่ใช้ในไซท์นี้</span><span class="tag" style="background:var(--bg);color:var(--dim)">จาก' + e(pc.source) + '</span></div>' +
+      pc.colors.map(function (c) {
+        var ord = c.orderedQty > 0
+          ? '<span>สั่งแล้ว <b style="color:var(--ink)">' + A.fmt(c.orderedQty) + '</b> ถัง' + (c.orderedSizes ? ' (' + e(c.orderedSizes) + ')' : '') + '</span><span>ส่งแล้ว ' + A.fmt(c.shippedQty) + '</span>'
+          : '<span style="color:var(--bad);font-weight:700">ยังไม่เคยสั่ง</span><span></span>';
+        return '<div class="item"><div class="itemrow"><span class="sw' + (c.hex ? '' : ' none') + '"' + (c.hex ? ' style="background:' + e(c.hex) + '"' : '') + '></span>' +
+          '<div class="grow"><span class="b">' + e(c.product) + '</span><span class="sub">' + (c.code ? '<span class="mono">' + e(c.code) + '</span> · ' : '') + e([c.layer, c.size].filter(Boolean).join(' · ')) + '</span>' +
+          (c.areas.length ? '<span class="sub">' + e(c.areas.slice(0, 3).join(', ')) + (c.areas.length > 3 ? ' +' + (c.areas.length - 3) : '') + '</span>' : '') + '</div></div>' +
+          '<div class="row sub">' + ord + '</div></div>';
+      }).join('') + '</section>';
   }
 
-  // ---------- Router ----------
+  // ---------- router ----------
   var R = { po: renderPO, db: renderDB, pc: renderPC };
   function go(tab, noHistory) {
     if (!R[tab]) tab = 'po';
@@ -210,19 +281,25 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
+    if (!S.data) { main.innerHTML = empty('กำลังโหลดข้อมูล…'); return; }
     R[tab](); main.scrollTop = 0;
     if (!noHistory && location.hash !== '#' + tab) location.hash = tab;
   }
   document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-tab')); }; });
   window.addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t !== S.tab) go(t, true); });
-  go(location.hash.slice(1) || 'po', true);
-  // Live update: cache the latest version for offline use (only when served over https)
+
+  // start: show last data instantly, then refresh in the background
+  S.tab = R[location.hash.slice(1)] ? location.hash.slice(1) : 'po';
+  S.data = A.cached();
+  if (!A.getPin()) renderLogin();
+  else { go(S.tab, true); refresh(false); }
+
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register('sw.js').then(function (reg) {
-      console.log('[AAP] service worker ok, scope=' + reg.scope);
-    }).catch(function (err) { console.error('[AAP] service worker failed: ' + err); });
+    navigator.serviceWorker.register('sw.js').then(function (reg) { console.log('[AAP] service worker ok, scope=' + reg.scope); })
+      .catch(function (err) { console.error('[AAP] service worker failed: ' + err); });
   }
-  console.log('[AAP] ready — ' + VER + ', tab=' + S.tab + ', POs=' + A.POS.length);
+  window.__AAP_STATE = S; // debug: inspect from chrome://inspect
+  console.log('[AAP] ready — ' + VER + ', pin=' + (A.getPin() ? 'yes' : 'no') + ', cached=' + (S.data ? 'yes' : 'no'));
 })();
 </script>
 </body>
