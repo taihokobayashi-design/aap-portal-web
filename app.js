@@ -73,6 +73,15 @@
     });
   }
 
+  /** true when the server has a different deployed build than the one running */
+  function isNewBuild(current, latest) {
+    current = String(current || ''); latest = String(latest || '');
+    if (!latest || /^__/.test(latest)) return false;
+    if (!current || /^__/.test(current)) return false;   // bundled copy: can't compare
+    return current !== latest;
+  }
+  function reloadPage(url) { root.location.replace(url); }
+
   function validPayload(d) {
     return !!(d && d.ok && Array.isArray(d.pos) && Array.isArray(d.sites) && Array.isArray(d.projectColors));
   }
@@ -106,6 +115,7 @@
   var api = {
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
     thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, fmt: fmt, esc: esc,
+    isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
     validPayload: validPayload, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
   };

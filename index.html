@@ -85,7 +85,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   </nav>
 </div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261204.1604-b2fe37a';</script>
+<script>window.AAP_BUILD = '261204.1608-48b4e21';</script>
 <script src="app.js"></script>
 <script>
 (function () {
@@ -116,7 +116,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
     return '<div class="title">' + MARK + '<div class="grow"><h1>' + emoji + ' ' + name + '</h1><span class="sub">' + sub + '</span></div>' +
       '<button type="button" class="iconbtn" id="refresh" aria-label="โหลดข้อมูลใหม่">' + REFRESH + '</button></div>';
   }
-  function bindRefresh() { var b = document.getElementById('refresh'); if (b) b.onclick = function () { refresh(true); }; }
+  function bindRefresh() { var b = document.getElementById('refresh'); if (b) b.onclick = function () { checkUpdate(true); refresh(true); }; }
   function search(id, ph, val) {
     return '<label class="search">' + SEARCH_IC + '<span class="sr">ค้นหา</span><input id="' + id + '" type="search" placeholder="' + ph + '" value="' + e(val) + '"></label>';
   }
@@ -287,6 +287,40 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   }
   document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-tab')); }; });
   window.addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t !== S.tab) go(t, true); });
+
+  // ---------- app update (no APK reinstall) ----------
+  // version.json is written by scripts/deploy-web.sh on every deploy.
+  var updating = false;
+  function checkUpdate(manual) {
+    if (updating || location.protocol !== 'https:') {
+      if (manual && location.protocol !== 'https:') toast('ตอนนี้ใช้เวอร์ชันในเครื่อง — ปิดแอปแล้วเปิดใหม่ตอนมีเน็ต', true);
+      return Promise.resolve(false);
+    }
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (v) {
+        if (A.isNewBuild(window.AAP_BUILD, v && v.build)) { applyUpdate(v.build); return true; }
+        if (manual) toast('แอปเป็นเวอร์ชันล่าสุดแล้ว (' + VER + ')');
+        return false;
+      })
+      .catch(function (err) { console.warn('[AAP] update check failed: ' + err.message); return false; });
+  }
+  function applyUpdate(build) {
+    updating = true;
+    toast('กำลังอัปเดตแอปเป็นเวอร์ชันใหม่…');
+    console.log('[AAP] updating ' + window.AAP_BUILD + ' → ' + build);
+    var clear = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+    var swUp = navigator.serviceWorker ? navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }).catch(function () {}) : Promise.resolve();
+    Promise.all([clear, swUp]).catch(function () {}).then(function () {
+      setTimeout(function () { A.reloadPage('index.html?v=' + encodeURIComponent(build) + location.hash); }, 600);
+    });
+  }
+  // automatic checks: on open, when the app comes back to the front, and every 5 minutes
+  setTimeout(function () { checkUpdate(false); }, 1500);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(false); });
+  window.addEventListener('focus', function () { checkUpdate(false); });
+  setInterval(function () { checkUpdate(false); }, 5 * 60 * 1000);
+  window.AAP_checkUpdate = checkUpdate; // debug
 
   // start: show last data instantly, then refresh in the background
   S.tab = R[location.hash.slice(1)] ? location.hash.slice(1) : 'po';

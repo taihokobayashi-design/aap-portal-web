@@ -1,7 +1,7 @@
 /* AAP-Portal service worker: network-first, so a new deploy shows on the next open;
    falls back to the last downloaded copy when the phone is offline. */
 'use strict';
-var BUILD = '261204.1604-b2fe37a';
+var BUILD = '261204.1608-48b4e21';
 var CACHE = 'aap-' + BUILD;
 var CORE = ['./', './index.html', './app.js'];
 
@@ -17,7 +17,9 @@ self.addEventListener('activate', function (e) {
 
 self.addEventListener('fetch', function (e) {
   var req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  var url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (/version\.json$/.test(url.pathname)) return;   // always from the network
   e.respondWith(
     fetch(req, { cache: 'no-cache' }).then(function (res) {
       if (res.ok) { var copy = res.clone(); caches.open(CACHE).then(function (c) { c.put(req, copy); }); }
