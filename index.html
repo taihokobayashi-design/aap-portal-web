@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff">
 <title>AAP-Portal</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AAP Portal">
 <style>
 :root{--bg:#eef1f6;--card:#fff;--ink:#1f2a37;--dim:#6b7684;--line:#dde3ec;--info:#2c5aa0;--info-soft:#eef3fd;--good:#1e8e5a;--bad:#c0392b;--bad-soft:#fdecea;--brand:#d81f26;--subtle:#f7f9fc;--shadow:0 1px 3px rgba(16,24,40,.06),0 6px 20px rgba(16,24,40,.05)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -105,6 +111,16 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
 .tree .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
 .tree .q{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
 .tree .leaf{font-size:12px;color:var(--dim)}
+.hitm{background-clip:padding-box}
+#mod{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column}
+#mod[hidden]{display:none}
+#mod iframe{flex:1;border:0;width:100%;background:#fff}
+.mbar{display:flex;align-items:center;gap:10px;padding:6px 10px;padding-top:calc(6px + env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--line)}
+header{padding-top:calc(16px + env(safe-area-inset-top))}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mtile{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:84px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font-size:12px;font-weight:600;text-align:center;overflow-wrap:anywhere}
+.mtile .e{font-size:26px;line-height:1.2}
+.login .txt{height:48px;font-size:16px;letter-spacing:0;text-align:left}
 .hitm{background:#fff3c4;border-radius:4px;box-shadow:0 0 0 3px #fff3c4}
 </style>
 </head>
@@ -115,13 +131,14 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   <nav aria-label="เมนูหลัก">
     <button type="button" data-tab="se"><span class="e">🔍</span>ค้นหา</button>
     <button type="button" data-tab="po"><span class="e">🎨</span>PO สั่งสี</button>
-    <button type="button" data-tab="db"><span class="e">🗂️</span>ข้อมูลกลาง</button>
     <button type="button" data-tab="pc"><span class="e">🪣</span>สีโครงการ</button>
     <button type="button" data-tab="pr"><span class="e">🏷️</span>ราคาสี</button>
+    <button type="button" data-tab="mn"><span class="e">☰</span>เมนู</button>
   </nav>
 </div>
+<div id="mod" hidden><div class="mbar"><button type="button" class="iconbtn" id="modback" aria-label="กลับ"></button><span class="b grow" id="modname"></span><button type="button" class="iconbtn" id="modre" aria-label="โหลดใหม่">↻</button></div><iframe id="modf" title="ระบบ" allow="clipboard-write; fullscreen; camera; geolocation"></iframe></div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261222.1128-915ce14';
+<script>window.AAP_BUILD = '261222.1254-19443ee';
 // never leave a blank screen: say what went wrong and offer a clean reload
 window.addEventListener('error', function (ev) {
   var m = document.querySelector('main'); if (!m || m.children.length) return;
@@ -135,7 +152,7 @@ window.addEventListener('error', function (ev) {
 
   // Google Apps Script web app (gas/Code.gs) — real data from POList + AAP · ฐานข้อมูลกลาง
   var API_URL = 'https://script.google.com/macros/s/AKfycbxAyybUUKiDVoMPItPAsSQ4raUOS4tow0y4aiq5UMBa_4Q9A7-qzgkLKu2i9s4vHzP4/exec';
-  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data', LS_RECENT = 'aap.recent', LS_PINS = 'aap.pins';
+  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data', LS_RECENT = 'aap.recent', LS_PINS = 'aap.pins', LS_TOKEN = 'aap.token';
 
   var STATUS = {
     'รอสั่ง': { bg: '#fef3c7', fg: '#92400e', n: 1 },
@@ -250,7 +267,14 @@ window.addEventListener('error', function (ev) {
   // ---------- storage + network ----------
   function store() { try { return root.localStorage; } catch (e) { return null; } }
   // opened from the AK-ANAN PORTAL menu: the portal's login token replaces the PIN
-  function portal() { return String(root.AAP_TOKEN || ''); }
+  function embedded() { return !!root.AAP_TOKEN; }
+  function portal() { var s; return String(root.AAP_TOKEN || ((s = store()) && s.getItem(LS_TOKEN)) || ''); }     // or logged in to this app with the portal user name
+  function logout() { var s = store(); if (s) { var k = dataKey(); [k, LS_TOKEN, LS_PIN, LS_DATA, LS_RECENT, LS_PINS].forEach(function (x) { s.removeItem(x); }); } }
+  function login(user, pass, opts) {
+    return ((opts && opts.fetch) || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'login', user: user, pass: pass }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { if (!d || d.ok !== true || !d.token) throw new Error((d && d.message) || 'เข้าสู่ระบบไม่สำเร็จ'); var s = store(); if (s) { s.removeItem(LS_PIN); s.setItem(LS_TOKEN, d.token); } return d; });
+  }
   function cred(pin, more) { var o = portal() ? { t: portal() } : { pin: pin }; Object.keys(more).forEach(function (k) { o[k] = more[k]; }); return JSON.stringify(o); }
   function dataKey() { return LS_DATA + (portal() ? '.' + portal().split('.')[0] : ''); }     // separate copy per portal user
   function getPin() { if (portal()) return 'portal'; var s = store(); return s ? s.getItem(LS_PIN) || '' : ''; }
@@ -302,7 +326,7 @@ window.addEventListener('error', function (ev) {
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
     thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, priceSites: priceSites, priceProducts: priceProducts, newestFirst: newestFirst, hit: hit, baht: baht, fmt: fmt, esc: esc,
     isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
-    validPayload: validPayload, portal: portal, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
+    validPayload: validPayload, portal: portal, embedded: embedded, login: login, logout: logout, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -620,13 +644,14 @@ window.addEventListener('error', function (ev) {
   function empty(msg, sub) { return '<div class="card empty"><span class="b">' + msg + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'; }
 
   // ---------- PIN login ----------
-  var PORTAL = !!A.portal();
+  var PORTAL = A.embedded();
   if (PORTAL) {     // inside the portal the other screens have their own menu entries
-    ['po', 'db', 'pc'].forEach(function (t) { nav.querySelector('[data-tab="' + t + '"]').remove(); });
+    ['po', 'pc', 'mn'].forEach(function (t) { nav.querySelector('[data-tab="' + t + '"]').remove(); });
     nav.style.gridTemplateColumns = 'repeat(2,1fr)';
   }
   function renderLogin(msg, canCancel) {
     if (PORTAL) { main.innerHTML = empty('กรุณาเข้าสู่ระบบพอร์ทัลใหม่', 'ออกจากระบบแล้วเข้าใหม่ จากนั้นเปิดเมนูนี้อีกครั้ง'); return; }
+    if (!canCancel && !S.usePin) { renderUser(msg); return; }
     nav.style.display = 'none';
     hdr.innerHTML = '<div class="title">' + MARK + '<div class="grow"><h1>AAP-Portal</h1><span class="sub">' + e(VER) + '</span></div></div>';
     main.innerHTML = '<form class="login" id="login"><div class="grow" style="gap:4px"><span class="b" style="font-size:17px">ใส่ PIN เพื่อเข้าใช้งาน</span>' +
@@ -647,6 +672,38 @@ window.addEventListener('error', function (ev) {
   }
 
   // ---------- data loading ----------
+  // portal user name + password: remembered on this phone for 30 days
+  function renderUser(msg) {
+    nav.style.display = 'none'; closeMod();
+    hdr.innerHTML = '<div class="title">' + MARK + '<div class="grow"><h1>AAP-Portal</h1><span class="sub">' + e(VER) + '</span></div></div>';
+    main.innerHTML = installCard() + '<form class="login" id="ulogin"><div class="grow" style="gap:4px;flex:none"><span class="b" style="font-size:17px">เข้าสู่ระบบ</span><span class="sub">ใช้ชื่อผู้ใช้และรหัสผ่านเดียวกับพอร์ทัล เครื่องนี้จะจำไว้ 30 วัน</span></div>' +
+      '<label class="sr" for="usr">ชื่อผู้ใช้</label><input class="txt" id="usr" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="ชื่อผู้ใช้" required>' +
+      '<label class="sr" for="pwd">รหัสผ่าน</label><input class="txt" id="pwd" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" required>' +
+      '<div class="err" id="usrerr" role="alert">' + e(msg || '') + '</div><button class="cta" type="submit" style="background:var(--ink)">เข้าใช้งาน</button><button type="button" class="more" id="usepin" style="min-height:44px">ใช้ PIN แทน</button></form>';
+    bindInstall();
+    document.getElementById('usepin').onclick = function () { S.usePin = true; renderLogin(''); };
+    var f = document.getElementById('ulogin'), busy = false;
+    f.onsubmit = function (ev) {
+      ev.preventDefault(); if (busy) return; busy = true;
+      var err = document.getElementById('usrerr'); err.textContent = 'กำลังตรวจสอบ…';
+      A.login(document.getElementById('usr').value.trim(), document.getElementById('pwd').value).then(function () { err.textContent = 'กำลังโหลดข้อมูล…'; return A.load(A.getPin()); })
+        .then(function (d) { S.data = d; S.wg = {}; nav.style.display = ''; go(S.tab, true); if (d.stale) refresh('quiet'); })
+        .catch(function (x) { busy = false; err.textContent = x.message; });
+    };
+  }
+
+  // ---------- put it on the home screen like an app ----------
+  var INST = null;
+  window.addEventListener('beforeinstallprompt', function (ev) { ev.preventDefault(); INST = ev; if (S.tab === 'mn' && S.data) renderMN(); });
+  function installCard() {
+    if (PORTAL || location.protocol !== 'https:' || /; wv\)/.test(navigator.userAgent) || navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) return '';
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+    return '<div class="card" id="inst"><span class="b">📲 ติดตั้งเป็นแอป</span><span class="sub">' + (ios
+      ? 'เปิดหน้านี้ใน <b>Safari</b> → แตะปุ่มแชร์ (กล่องมีลูกศรขึ้น) → <b>เพิ่มไปยังหน้าจอโฮม</b> → เพิ่ม<br>แล้วเปิดจากไอคอนใหม่และเข้าสู่ระบบที่นั่น'
+      : 'กดปุ่มด้านล่าง หรือเมนูของเบราว์เซอร์ → <b>เพิ่มลงในหน้าจอหลัก / ติดตั้งแอป</b>') + '</span>' + (INST ? '<button type="button" class="cta" id="instgo" style="background:var(--ink)">ติดตั้ง</button>' : '') + '</div>';
+  }
+  function bindInstall() { var b = document.getElementById('instgo'); if (b) b.onclick = function () { INST.prompt(); INST = null; b.remove(); }; }
+
   function refresh(fresh) {
     var pin = A.getPin();
     if (!pin) { renderLogin(); return; }
@@ -660,7 +717,7 @@ window.addEventListener('error', function (ev) {
       if (d.stale) refresh('quiet');          // the server answered with its last copy at once: now get the newest behind the scenes
     }).catch(function (err) {
       S.loading = false; if (b) b.style.opacity = '';
-      if (err.code === 'auth') { renderLogin(); return; }
+      if (err.code === 'auth') { if (!PORTAL) A.logout(); S.data = null; renderLogin('หมดเวลาเข้าสู่ระบบ กรุณาเข้าใหม่'); return; }
       if (err.code === 'pin') { A.setPin(''); renderLogin('PIN เปลี่ยนแล้ว กรุณาใส่ใหม่'); return; }
       if (S.data) toast('ออฟไลน์ — แสดงข้อมูลล่าสุดที่เคยโหลด (' + err.message + ')', true);
       else main.innerHTML = empty('โหลดข้อมูลไม่ได้', e(err.message) + ' — แตะ ↻ เพื่อลองใหม่');
@@ -1091,12 +1148,48 @@ window.addEventListener('error', function (ev) {
       (isOwner() && s.workers.length ? card('👷 คนงานที่ไซท์นี้ (ตามทะเบียน)', s.workers.length, '<div class="chips">' + some('wks', s.workers, 12, function (w) { return linkTo('worker', w.id, w.id + ' ' + (w.nick || w.name), 'pill'); }) + '</div>') : '') + txCard(s.tx);
   }
 
+  // ---------- เมนู: every system of the portal, opened inside the app with the same login ----------
+  var ICONS = { 'money-bill': '💵', 'invoice-dollar': '🧾', 'users': '👥', 'boxes': '📦', 'layer': '📚', 'shield': '🔐', 'truck': '🚚', 'chart': '📊', 'box': '🪣', 'screwdriver': '🛠️', 'bell': '🔔', 'location': '📍', 'database': '🗂️', 'palette': '🎨', 'link': '🔗' };
+  function emo(i) { var k = Object.keys(ICONS).filter(function (x) { return i.indexOf(x) !== -1; })[0]; return k ? ICONS[k] : '📄'; }
+  function isApp(u) { return /^https:\/\/script\.google\.com\/macros\//.test(u); }
+  function renderMN() {
+    var list = S.data.menu || [], tok = A.portal();
+    hdr.innerHTML = title('☰', 'เมนู', e(updatedLabel())); bindRefresh();
+    main.innerHTML = installCard() + '<section class="card"><span class="b sub">ในแอปนี้</span><div class="mgrid"><button type="button" class="mtile" data-in="db"><span class="e">🗂️</span>ไซท์ · สี · จุดส่ง</button></div></section>' +
+      (!list.length ? empty('ยังไม่มีเมนู', 'แตะ ↻ เพื่อโหลดใหม่') : !tok ? '<div class="card empty"><span class="b">เมนูอื่นต้องเข้าด้วยชื่อผู้ใช้พอร์ทัล</span><button type="button" class="cta" id="touser" style="background:var(--ink)">เข้าสู่ระบบด้วยชื่อผู้ใช้</button></div>'
+        : A.groupBy(list, 'c').map(function (g) { return '<section class="card"><span class="b sub">' + e(g.key) + '</span><div class="mgrid">' + g.items.map(function (m) { return '<button type="button" class="mtile" data-m="' + e(m.id) + '"><span class="e">' + emo(m.i) + '</span>' + e(m.n) + '</button>'; }).join('') + '</div></section>'; }).join('')) +
+      '<button type="button" class="more" id="out" style="min-height:44px">ออกจากระบบ</button>';
+    bindInstall();
+    main.querySelector('[data-in]').onclick = function () { location.hash = 'db'; };
+    var tu = document.getElementById('touser'); if (tu) tu.onclick = function () { S.usePin = false; renderUser(''); };
+    main.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () {
+      var m = list.filter(function (x) { return x.id === b.getAttribute('data-m'); })[0];
+      if (isApp(m.u)) location.hash = 'mn/' + encodeURIComponent(m.id); else window.open(m.u, '_blank', 'noopener');      // Google sheets / slides open on their own
+    }; });
+    var out = document.getElementById('out'), sure = false;
+    out.onclick = function () { if (!sure) { sure = true; out.textContent = 'แตะอีกครั้งเพื่อยืนยันออกจากระบบ'; return; } A.logout(); S.data = null; S.wg = {}; S.usePin = false; renderUser(''); };
+    openMod();
+  }
+  var modEl = document.getElementById('mod'), modF = document.getElementById('modf');
+  document.getElementById('modback').innerHTML = BACK_IC;
+  document.getElementById('modback').onclick = function () { location.hash = 'mn'; };
+  document.getElementById('modre').onclick = function () { S.mod = ''; openMod(); };
+  function closeMod() { if (!modEl.hidden) { modEl.hidden = true; S.mod = ''; modF.src = 'about:blank'; } }
+  function openMod() {
+    var id = ''; if (hashTab() === 'mn') try { id = decodeURIComponent(location.hash.slice(4)); } catch (x) { id = ''; }
+    var m = id && (S.data.menu || []).filter(function (x) { return x.id === id; })[0];
+    if (!m || !isApp(m.u) || !A.portal()) { closeMod(); return; }
+    if (S.mod === id) return;                          // a background refresh must not reload a form being filled in
+    S.mod = id; modEl.hidden = false; document.getElementById('modname').textContent = m.n;
+    modF.src = m.u + (m.u.indexOf('?') === -1 ? '?' : '&') + 't=' + encodeURIComponent(A.portal());
+  }
+
   // ---------- router ----------
-  var R = { se: renderSE, po: renderPO, db: renderDB, pc: renderPC, pr: renderPR };
+  var R = { se: renderSE, mn: renderMN, po: renderPO, db: renderDB, pc: renderPC, pr: renderPR };
   function hashTab() { return location.hash.slice(1).split('/')[0]; }
   function go(tab, noHistory) {
     if (!R[tab]) tab = 'se';
-    S.tab = tab;
+    S.tab = tab; if (tab !== 'mn') closeMod();
     document.querySelectorAll('nav [data-tab]').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on);
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1112,10 +1205,11 @@ window.addEventListener('error', function (ev) {
   document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () {
     var t = b.getAttribute('data-tab');
     if (t === 'pr' && S.tab === 'pr' && S.prSel) { location.hash = prHash(S.prMode); return; }   // tap again = back to the list
+    if (t === 'mn') { location.hash = 'mn'; if (S.tab !== 'mn') go(t, true); return; }
     if (t === 'se' && S.tab === 'se' && S.seT) { location.hash = seHash(); return; }
     go(t);
   }; });
-  window.addEventListener('hashchange', function () { var t = hashTab(); if (t !== S.tab || t === 'pr' || t === 'se') go(t, true); });
+  window.addEventListener('hashchange', function () { var t = hashTab(); if (t !== S.tab || t === 'pr' || t === 'se' || t === 'mn') go(t, true); });
 
   // ---------- app update (no APK reinstall) ----------
   // version.json is written by scripts/deploy-web.sh on every deploy.

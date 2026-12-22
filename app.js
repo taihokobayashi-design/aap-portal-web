@@ -4,7 +4,7 @@
 
   // Google Apps Script web app (gas/Code.gs) — real data from POList + AAP · ฐานข้อมูลกลาง
   var API_URL = 'https://script.google.com/macros/s/AKfycbxAyybUUKiDVoMPItPAsSQ4raUOS4tow0y4aiq5UMBa_4Q9A7-qzgkLKu2i9s4vHzP4/exec';
-  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data', LS_RECENT = 'aap.recent', LS_PINS = 'aap.pins';
+  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data', LS_RECENT = 'aap.recent', LS_PINS = 'aap.pins', LS_TOKEN = 'aap.token';
 
   var STATUS = {
     'รอสั่ง': { bg: '#fef3c7', fg: '#92400e', n: 1 },
@@ -119,7 +119,14 @@
   // ---------- storage + network ----------
   function store() { try { return root.localStorage; } catch (e) { return null; } }
   // opened from the AK-ANAN PORTAL menu: the portal's login token replaces the PIN
-  function portal() { return String(root.AAP_TOKEN || ''); }
+  function embedded() { return !!root.AAP_TOKEN; }
+  function portal() { var s; return String(root.AAP_TOKEN || ((s = store()) && s.getItem(LS_TOKEN)) || ''); }     // or logged in to this app with the portal user name
+  function logout() { var s = store(); if (s) { var k = dataKey(); [k, LS_TOKEN, LS_PIN, LS_DATA, LS_RECENT, LS_PINS].forEach(function (x) { s.removeItem(x); }); } }
+  function login(user, pass, opts) {
+    return ((opts && opts.fetch) || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'login', user: user, pass: pass }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { if (!d || d.ok !== true || !d.token) throw new Error((d && d.message) || 'เข้าสู่ระบบไม่สำเร็จ'); var s = store(); if (s) { s.removeItem(LS_PIN); s.setItem(LS_TOKEN, d.token); } return d; });
+  }
   function cred(pin, more) { var o = portal() ? { t: portal() } : { pin: pin }; Object.keys(more).forEach(function (k) { o[k] = more[k]; }); return JSON.stringify(o); }
   function dataKey() { return LS_DATA + (portal() ? '.' + portal().split('.')[0] : ''); }     // separate copy per portal user
   function getPin() { if (portal()) return 'portal'; var s = store(); return s ? s.getItem(LS_PIN) || '' : ''; }
@@ -171,7 +178,7 @@
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
     thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, priceSites: priceSites, priceProducts: priceProducts, newestFirst: newestFirst, hit: hit, baht: baht, fmt: fmt, esc: esc,
     isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
-    validPayload: validPayload, portal: portal, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
+    validPayload: validPayload, portal: portal, embedded: embedded, login: login, logout: logout, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
