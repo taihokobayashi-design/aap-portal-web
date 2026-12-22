@@ -1,7 +1,7 @@
 /* AAP-Portal service worker: network-first, so a new deploy shows on the next open;
    falls back to the last downloaded copy when the phone is offline. */
 'use strict';
-var BUILD = '261222.1254-19443ee';
+var BUILD = '261222.1256-f23bdd5';
 var CACHE = 'aap-' + BUILD;
 var CORE = ['./', './index.html', './app.js', './search.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-180.png'];
 

@@ -123,7 +123,10 @@
   function portal() { var s; return String(root.AAP_TOKEN || ((s = store()) && s.getItem(LS_TOKEN)) || ''); }     // or logged in to this app with the portal user name
   function logout() { var s = store(); if (s) { var k = dataKey(); [k, LS_TOKEN, LS_PIN, LS_DATA, LS_RECENT, LS_PINS].forEach(function (x) { s.removeItem(x); }); } }
   function login(user, pass, opts) {
-    return ((opts && opts.fetch) || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'login', user: user, pass: pass }) })
+    var fetchFn = (opts && opts.fetch) || root.fetch, slow;
+    var late = new Promise(function (ok, no) { slow = setTimeout(function () { no(new Error('ระบบตอบช้า กรุณากดเข้าใช้งานอีกครั้ง')); }, (opts && opts.wait) || 25000); });
+    return Promise.race([late, fetchFn(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'login', user: user, pass: pass }) })])
+      .then(function (r) { clearTimeout(slow); return r; }, function (x) { clearTimeout(slow); throw x; })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) { if (!d || d.ok !== true || !d.token) throw new Error((d && d.message) || 'เข้าสู่ระบบไม่สำเร็จ'); var s = store(); if (s) { s.removeItem(LS_PIN); s.setItem(LS_TOKEN, d.token); } return d; });
   }
