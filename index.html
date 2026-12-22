@@ -51,8 +51,8 @@ main{flex:1;overflow-y:auto;padding:14px 12px 24px;display:flex;flex-direction:c
 .ic{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:#fff}
 .ini{width:40px;height:40px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
 .empty{text-align:center;padding:32px 16px}
-nav{background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
-nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;border:0;background:none;color:var(--dim);font-size:11px;font-weight:600}
+nav{background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(10px + env(safe-area-inset-bottom))}
+nav button{white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;border:0;background:none;color:var(--dim);font-size:11px;font-weight:600}
 nav button .e{font-size:20px;line-height:1.2}
 nav button.on{color:var(--ink);font-weight:700}
 nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;background:var(--ink)}
@@ -80,6 +80,20 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
 .prow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
 .prow:first-of-type{border-top:0}
 .new{background:#e7f5ee;color:#166534}
+.sec{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec .b{font-size:14px}
+.alert{background:var(--bad-soft);color:#8f2c20}
+.okbox{background:#e7f5ee;color:#166534;border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600}
+.warnbox{background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.link{background:none;border:0;padding:0;color:var(--info);font:inherit;font-weight:600;text-align:left}
+.cheap{background:#e7f5ee;color:#166534}
+.off{opacity:.55}
+.pin.on{background:#fef3c7;border-color:#f3d27a}
+.search.big{height:52px}.search.big input{font-size:17px}
+.brk{overflow-wrap:anywhere}
+.prow .tag{white-space:nowrap}
+.prow .sub .tag{padding-left:0;padding-right:0}
 </style>
 </head>
 <body>
@@ -87,26 +101,28 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   <header id="hdr"></header>
   <main id="main"></main>
   <nav aria-label="เมนูหลัก">
+    <button type="button" data-tab="se"><span class="e">🔍</span>ค้นหา</button>
     <button type="button" data-tab="po"><span class="e">🎨</span>PO สั่งสี</button>
-    <button type="button" data-tab="db"><span class="e">🗂️</span>ฐานข้อมูลกลาง</button>
-    <button type="button" data-tab="pc"><span class="e">🪣</span>สีของโครงการ</button>
+    <button type="button" data-tab="db"><span class="e">🗂️</span>ข้อมูลกลาง</button>
+    <button type="button" data-tab="pc"><span class="e">🪣</span>สีโครงการ</button>
     <button type="button" data-tab="pr"><span class="e">🏷️</span>ราคาสี</button>
   </nav>
 </div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261222.1036-c65cb0e';</script>
+<script>window.AAP_BUILD = '261222.1101-95e2ccc';</script>
 <script src="app.js"></script>
+<script src="search.js"></script>
 <script>
 (function () {
   'use strict';
-  var A = window.AAP, e = A.esc;
+  var A = window.AAP, F = window.AAPS, e = A.esc;
   var MARK = '<svg width="24" height="22" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 0 L40 36 H28 L20 20 L12 36 H0 Z" fill="#d81f26"/></svg>';
   var SEARCH_IC = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7684" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
   var PIN_IC = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2c5aa0" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
   var REFRESH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
   var VER = /^__/.test(window.AAP_BUILD || '__') ? 'เวอร์ชันในเครื่อง' : 'v' + window.AAP_BUILD;
 
-  var S = { tab: 'po', poF: 'all', poQ: '', open: {}, dbTab: 'sites', dbQ: '', showClosed: false, site: 0, prMode: 'site', prSel: '', prQ: '', data: null, loading: false };
+  var S = { tab: 'se', seQ: '', seT: '', seId: '', seMore: {}, wg: {}, wgOpen: {}, poF: 'all', poQ: '', open: {}, dbTab: 'sites', dbQ: '', showClosed: false, site: 0, prMode: 'site', prSel: '', prQ: '', data: null, loading: false };
   var hdr = document.getElementById('hdr'), main = document.getElementById('main'), nav = document.querySelector('nav');
 
   function toast(msg, isErr) {
@@ -133,19 +149,21 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   function empty(msg, sub) { return '<div class="card empty"><span class="b">' + msg + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'; }
 
   // ---------- PIN login ----------
-  function renderLogin(msg) {
+  function renderLogin(msg, canCancel) {
     nav.style.display = 'none';
     hdr.innerHTML = '<div class="title">' + MARK + '<div class="grow"><h1>AAP-Portal</h1><span class="sub">' + e(VER) + '</span></div></div>';
     main.innerHTML = '<form class="login" id="login"><div class="grow" style="gap:4px"><span class="b" style="font-size:17px">ใส่ PIN เพื่อเข้าใช้งาน</span>' +
       '<span class="sub">ใส่ครั้งเดียว เครื่องนี้จะจำไว้</span></div>' +
       '<label class="sr" for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="6" required>' +
-      '<div class="err" id="pinerr">' + e(msg || '') + '</div><button class="cta" type="submit" style="background:var(--ink)">เข้าใช้งาน</button></form>';
+      '<div class="err" id="pinerr">' + e(msg || '') + '</div><button class="cta" type="submit" style="background:var(--ink)">เข้าใช้งาน</button>' +
+      (canCancel ? '<button type="button" class="more" id="pincancel" style="min-height:44px">ยกเลิก</button>' : '') + '</form>';
+    var cx = document.getElementById('pincancel'); if (cx) cx.onclick = function () { nav.style.display = ''; go(S.tab, true); };
     var f = document.getElementById('login');
     f.onsubmit = function (ev) {
       ev.preventDefault();
       var pin = document.getElementById('pin').value.trim();
       document.getElementById('pinerr').textContent = 'กำลังตรวจสอบ…';
-      A.load(pin, { fresh: true }).then(function (d) { A.setPin(pin); S.data = d; nav.style.display = ''; go(S.tab, true); toast('เข้าใช้งานแล้ว'); })
+      A.load(pin, { fresh: true }).then(function (d) { A.setPin(pin); S.data = d; S.wg = {}; nav.style.display = ''; go(S.tab, true); toast(d.role === 'owner' ? 'เข้าโหมดเจ้าของแล้ว' : 'เข้าใช้งานแล้ว'); })
         .catch(function (err) { document.getElementById('pinerr').textContent = err.message; });
     };
     setTimeout(function () { var p = document.getElementById('pin'); if (p) p.focus(); }, 50);
@@ -159,7 +177,8 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
     S.loading = true;
     var b = document.getElementById('refresh'); if (b) b.style.opacity = '.4';
     A.load(pin, { fresh: fresh }).then(function (d) {
-      S.data = d; S.loading = false; go(S.tab, true);
+      S.data = d; S.loading = false; if (fresh) S.wg = {};
+      if (!document.getElementById('login')) go(S.tab, true);     // don't close the PIN form while it is being filled in
       if (fresh) toast('อัปเดตข้อมูลแล้ว');
     }).catch(function (err) {
       S.loading = false; if (b) b.style.opacity = '';
@@ -193,7 +212,8 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       var urgent = p.urgency && p.urgency !== 'ปกติ' && p.status !== 'ส่งแล้ว';
       var open = !!S.open[p.key];
       var items = open ? '<div class="items">' + p.items.map(function (i) {
-        return '<div class="it"><span>' + (i.shipped ? '✓ ' : '') + e(i.product) + (i.code ? ' <span class="sub mono">' + e(i.code) + '</span>' : '') + '</span><span class="q">' + A.fmt(i.qty) + ' × ' + e(i.size) + '</span></div>';
+        var have = p.status === 'รอสั่ง' ? F.inStock(S.data, i, p.brand) : 0;
+        return '<div class="it"><span>' + (i.shipped ? '✓ ' : '') + (have ? '<span class="tag cheap">มีสต็อก ' + A.fmt(have) + '</span> ' : '') + e(i.product) + (i.code ? ' <span class="sub mono">' + e(i.code) + '</span>' : '') + '</span><span class="q">' + A.fmt(i.qty) + ' × ' + e(i.size) + '</span></div>';
       }).join('') + (p.note ? '<span class="sub">หมายเหตุ: ' + e(p.note) + '</span>' : '') + '</div>' : '';
       return '<article class="card"><div class="row"><div class="grow"><span class="sub mono">PO ' + e(p.no) + '</span><span class="b">' + e(p.site) + '</span></div>' +
         '<div style="display:flex;gap:4px;flex-shrink:0">' + (urgent ? '<span class="tag urg">' + e(p.urgency) + '</span>' : '') +
@@ -317,6 +337,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   }
   function renderPRList() {
     var P = S.data.prices, html = '';
+    if (S.data.role === 'team') { main.innerHTML = ownerLock('ราคาสี'); bindLock(); return; }
     if (!P) { main.innerHTML = empty('ยังไม่มีข้อมูลราคาสี', 'แตะ ↻ เพื่อโหลดข้อมูลใหม่'); return; }
     if (S.prMode === 'site' && !S.prSel) {
       var groups = A.groupBy(A.priceSites(P, S.prQ).map(function (s) { s.g = s.active ? 'โครงการที่เปิดอยู่' : 'โครงการอื่น'; return s; }), 'g');
@@ -351,11 +372,228 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
     main.querySelectorAll('[data-sel]').forEach(function (b) { b.onclick = function () { location.hash = prHash(S.prMode, b.getAttribute('data-sel')); }; });
   }
 
+  // ---------- 0. ค้นหา ----------
+  var LOCK = '🔒';
+  function isOwner() { return S.data && S.data.role === 'owner'; }
+  function ownerLock(what) {
+    return '<div class="card empty"><span class="b">' + LOCK + ' ' + e(what) + 'ดูได้เฉพาะเจ้าของ</span><span class="sub">' +
+      (S.data && S.data.ownerReady === false ? 'ยังไม่ได้ตั้ง PIN เจ้าของในระบบ' : 'ใส่ PIN เจ้าของเพื่อดูข้อมูลนี้') + '</span><button type="button" class="cta" data-owner style="background:var(--ink)">ใส่ PIN เจ้าของ</button></div>';
+  }
+  function bindLock() { main.querySelectorAll('[data-owner]').forEach(function (b) { b.onclick = function () { renderLogin('', true); }; }); }
+
+  function seHash(t, id) { return '#se' + (t ? '/' + t + '/' + encodeURIComponent(id) : ''); }
+  function readSeHash() {
+    var p = location.hash.slice(1).split('/'); if (p[0] !== 'se') return;
+    S.seT = ''; S.seId = '';
+    if (p[1] && p[2]) try { S.seId = decodeURIComponent(p[2]); S.seT = p[1]; } catch (err) { S.seT = ''; }
+  }
+  var IDX = { d: null, list: [] };
+  function index() { if (IDX.d !== S.data) IDX = { d: S.data, list: F.build(S.data) }; return IDX.list; }
+  function icon(t) { var x = F.TYPES.filter(function (y) { return y[0] === t; })[0]; return x ? x[2] : ''; }
+  function linkTo(t, id, txt, cls) { return '<button type="button" class="' + (cls || 'link') + '" data-go="' + e(t) + '" data-id="' + e(id) + '">' + e(txt) + '</button>'; }
+  function bindGo() {
+    main.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { location.hash = seHash(b.getAttribute('data-go'), b.getAttribute('data-id')); }; });
+    main.querySelectorAll('[data-more]').forEach(function (b) { b.onclick = function () { S.seMore[b.getAttribute('data-more')] = true; var y = main.scrollTop; renderSEBody(); main.scrollTop = y; }; });
+    main.querySelectorAll('[data-copy]').forEach(function (b) { b.onclick = function () { copy(b.getAttribute('data-copy')); }; });
+    bindLock();
+  }
+  function copy(txt) {
+    var ok = function () { toast('คัดลอกแล้ว'); }, old = function () {
+      var t = document.createElement('textarea'); t.value = txt; document.body.appendChild(t); t.select();
+      var done = false; try { done = document.execCommand('copy'); } catch (err) { done = false; } t.remove(); if (done) ok(); else toast('คัดลอกไม่ได้', true);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, old); else old();
+  }
+
+  function renderSE() {
+    if (S.seT) {
+      var me = { t: S.seT, id: S.seId, title: seTitle() }, on = A.isPinned(me);
+      hdr.innerHTML = '<div class="title"><button type="button" class="iconbtn" id="seback" aria-label="กลับ">' + BACK_IC + '</button><div class="grow"><h1 class="brk">' + icon(S.seT) + ' ' + e(me.title) + '</h1><span class="sub">' + e(updatedLabel()) + '</span></div>' +
+        '<button type="button" class="iconbtn pin' + (on ? ' on' : '') + '" id="sepin" aria-pressed="' + on + '" aria-label="ปักหมุด">📌</button></div>';
+      document.getElementById('seback').onclick = function () { location.hash = seHash(); };
+      document.getElementById('sepin').onclick = function () { toast(A.togglePin(me) ? 'ปักหมุดแล้ว' : 'เอาหมุดออกแล้ว'); renderSE(); };
+      if (S.data) A.addRecent(me);
+    } else {
+      hdr.innerHTML = title('🔍', 'ค้นหา', e((isOwner() ? 'โหมดเจ้าของ · ' : '') + updatedLabel())) +
+        '<label class="search big">' + SEARCH_IC + '<span class="sr">ค้นหาทุกอย่าง</span><input id="q-se" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="รหัสสี, ไซท์, PO, ใบเสนอราคา…" value="' + e(S.seQ) + '"></label>';
+      var el = document.getElementById('q-se');
+      el.addEventListener('input', function () { S.seQ = el.value; S.seMore = {}; renderSEBody(); main.scrollTop = 0; });
+      bindRefresh();
+    }
+    renderSEBody();
+  }
+  function seTitle() {
+    var t = S.seT, id = S.seId, D = S.data;
+    if (t === 'shade') return F.shade(D, id).raw;
+    if (t === 'paint') return (F.paintInfo(D, id) || {}).label || 'ไม่พบสีนี้';
+    if (t === 'po') { var p = D.pos.filter(function (x) { return x.key === id; })[0]; return p ? 'PO ' + (p.no || '(ร่าง)') : 'ไม่พบ PO นี้'; }
+    if (t === 'quote') { var g = quoteById(id); return g ? g.top.no : 'ใบเสนอราคา'; }
+    if (t === 'worker') { var w = (D.workers || []).filter(function (x) { return x.id === id; })[0]; return w ? w.id + ' ' + (w.nick || w.name) : 'คนงาน ' + id; }
+    return (t === 'wage' ? 'ค่าแรง ' : '') + id;
+  }
+  function quoteById(id) { return F.quoteGroups(S.data.quotes || []).filter(function (g) { return g.id === id; })[0]; }
+  function renderSEBody() {
+    var D = S.data, V = { site: vSite, wage: vWage, shade: vShade, paint: vPaint, po: vPO, quote: vQuote, worker: vWorker };
+    main.innerHTML = S.seT ? (V[S.seT] ? V[S.seT](D, S.seId) : empty('ไม่พบข้อมูลครับ')) : S.seQ.trim() ? vResults(D) : vHome(D);
+    bindGo();
+    var c = document.getElementById('clr'); if (c) c.onclick = function () { A.clearRecent(); renderSEBody(); };
+    main.querySelectorAll('[data-week]').forEach(function (b) { b.onclick = function () { var k = b.getAttribute('data-week'); S.wgOpen[k] = !S.wgOpen[k]; var y = main.scrollTop; renderSEBody(); main.scrollTop = y; }; });
+    main.querySelectorAll('[data-retry]').forEach(function (b) { b.onclick = function () { delete S.wg[b.getAttribute('data-retry')]; renderSEBody(); }; });
+  }
+
+  // ----- pieces
+  function card(ttl, n, body, extra) { return '<section class="card"><div class="sec"><span class="b">' + ttl + (n !== null && n !== undefined ? ' <span class="sub">' + A.fmt(n) + '</span>' : '') + '</span>' + (extra || '') + '</div>' + body + '</section>'; }
+  function some(key, list, max, fn) {
+    var all = S.seMore[key], shown = all ? list : list.slice(0, max);
+    return shown.map(fn).join('') + (list.length > shown.length ? '<button type="button" class="more" data-more="' + e(key) + '">ดูทั้งหมด (' + A.fmt(list.length) + ')</button>' : '');
+  }
+  function line(l, r, sub, cls) { return '<div class="prow' + (cls ? ' ' + cls : '') + '"><div class="grow brk"><div>' + l + '</div>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>' + (r ? '<div class="price">' + r + '</div>' : '') + '</div>'; }
+  function tagSt(s) { var x = A.STATUS[s] || A.STATUS['สั่งแล้ว']; return '<span class="tag" style="background:' + x.bg + ';color:' + x.fg + '">' + e(s) + '</span>'; }
+  function lateTxt(n) { return n > 0 ? '<span class="tag urg">เลย ' + n + ' วัน</span>' : ''; }
+  function waitRows(key, list, showSite) {
+    return some(key, list, 6, function (x) {
+      return line('<span class="b">' + e(x.i.product) + (x.i.code ? ' <span class="mono">' + e(x.i.code) + '</span>' : '') + '</span>', '<b>' + A.fmt(x.i.qty) + '</b><div class="sub">' + e(x.i.size) + '</div>',
+        linkTo('po', x.p.key, 'PO ' + x.p.no) + (showSite ? ' · ' + e(x.p.site) : '') + (x.p.due ? ' · กำหนด ' + e(A.thDate(x.p.due)) : '') + ' ' + lateTxt(x.late));
+    });
+  }
+  function poRows(key, list) {      // list of {p, items}
+    return some(key, list, 6, function (x) {
+      return line(linkTo('po', x.p.key, 'PO ' + (x.p.no || '(ร่าง)') + ' · ' + x.p.site), tagSt(x.p.status),
+        x.items.map(function (i) { return e(i.product) + (i.code ? ' ' + e(i.code) : '') + ' ' + A.fmt(i.qty) + ' × ' + e(i.size) + (i.shipped ? '' : ' (ยังไม่ส่ง)'); }).slice(0, 4).join('<br>') + (x.items.length > 4 ? '<br>+' + (x.items.length - 4) + ' รายการ' : '') + (x.p.ordered ? '<br>สั่ง ' + e(A.thDate(x.p.ordered)) : ''));
+    });
+  }
+  function stockCard(rows, qty) {
+    if (!rows.length) return card('📦 สต็อก', null, '<span class="sub">ไม่มีในสต็อก</span>');
+    return card('📦 สต็อก', null, (qty > 0 ? '<div class="okbox">มีของอยู่ ' + A.fmt(qty) + ' ถัง — เช็กก่อนสั่งเพิ่ม</div>' : '<div class="warnbox">ของหมดแล้ว</div>') + '<div>' + some('stock', rows.slice().sort(function (a, b) { return b.q - a.q; }), 8, function (r) {
+      return line('<span class="b">' + e(r.p) + '</span>', '<b>' + A.fmt(r.q) + '</b><div class="sub">' + e(r.z) + '</div>', [r.c && S.seT !== 'shade' ? linkTo('shade', F.code(r.c), r.c) : '', r.pl ? 'โซน ' + e(r.pl) : ''].filter(Boolean).join(' · '), r.q > 0 ? '' : 'off');
+    }) + '</div>');
+  }
+  function txCard(rows) {
+    return rows.length ? card('🔄 ประวัติเข้า-ออก', rows.length, '<div>' + some('tx', rows, 5, function (r) {
+      var inn = /ซื้อ|เข้า|คืน/.test(r.t);
+      return line('<span class="b">' + e(r.t) + '</span>', '<b style="color:' + (inn ? 'var(--good)' : 'var(--bad)') + '">' + (inn ? '+' : '−') + A.fmt(r.q) + '</b><div class="sub">' + e(r.z) + '</div>', [e(A.thDate(r.d)), e(r.s), e(r.p) + (r.c ? ' ' + e(r.c) : '')].filter(Boolean).join(' · '));
+    }) + '</div>') : '';
+  }
+  function useCard(rows) {
+    if (!rows.length) return '';
+    return card('📍 ใช้ที่ไซท์', A.groupBy(rows, 's').length, '<div>' + some('uses', A.groupBy(rows, 's'), 6, function (g) {
+      var a = []; g.items.forEach(function (r) { r.a.forEach(function (x) { if (a.indexOf(x) === -1) a.push(x); }); });
+      return line(linkTo('site', g.key, g.key), '', e(g.items.map(function (r) { return r.p; }).filter(function (x, i, l) { return l.indexOf(x) === i; }).slice(0, 3).join(', ')) + (a.length ? '<br>' + e(a.slice(0, 3).join(', ')) : ''));
+    }) + '</div>');
+  }
+  function priceCard(name, br, key) {
+    if (!isOwner()) return card('🏷️ ราคาแต่ละโครงการ', null, '<span class="sub">' + LOCK + ' ดูได้เฉพาะเจ้าของ</span>', '<button type="button" class="link" data-owner>ใส่ PIN</button>');
+    var l = F.pricesFor(S.data, name, br);
+    return card('🏷️ ราคา ' + e(F.paint(name).label), l.length || null, l.length ? '<div>' + some('price' + key, l, 8, function (r) {
+      var x = r.x; return line((x.site === '(ราคากลาง)' ? '<span class="b">ราคากลาง</span>' : linkTo('site', x.site, x.site)) + (r.low ? ' <span class="tag cheap">ถูกสุด</span>' : ''), '<b>฿' + A.baht(x.price) + '</b><div class="sub">' + e(x.size || '-') + '</div>', e(x.product) + ' · ' + e(dateTxt(x.date)) + (x.old ? '<br>' + oldTxt(x) : ''));
+    }) + '</div>' : '<span class="sub">ยังไม่มีราคาในระบบ</span>');
+  }
+
+  // ----- home + results
+  function vHome(D) {
+    var late = F.overdue(D), pins = A.pins(), rec = A.recent().filter(function (r) { return !A.isPinned(r); });
+    var chip = function (x) { return '<button type="button" class="pill" data-go="' + e(x.t) + '" data-id="' + e(x.id) + '">' + icon(x.t) + ' ' + e(x.title) + '</button>'; };
+    return (late.length ? '<section class="card alert"><div class="sec"><span class="b">⚠️ ของค้างส่งเกินกำหนด ' + late.length + ' รายการ</span></div><div>' + waitRows('late', late, true) + '</div></section>' : '') +
+      (pins.length ? card('📌 ปักหมุด', null, '<div class="chips">' + pins.map(chip).join('') + '</div>') : '') +
+      (rec.length ? card('🕘 ดูล่าสุด', null, '<div class="chips">' + rec.map(chip).join('') + '</div>', '<button type="button" class="link" id="clr">ล้าง</button>') : '') +
+      '<div class="card"><span class="b">พิมพ์อะไรก็ได้ ไม่ต้องพิมพ์จบ</span><span class="sub">เช่น <b>K70</b> รหัสสี · <b>Rangbu</b> ไซท์ · <b>2569/04</b> เลข PO' + (isOwner() ? ' · <b>QU-RBP</b> ใบเสนอราคา · <b>002</b> คนงาน' : '') + '<br>กดไมค์บนคีย์บอร์ดเพื่อพูดแทนพิมพ์ได้</span></div>' +
+      (isOwner() ? '' : '<div class="card"><span class="sub">' + LOCK + ' ราคาสี ใบเสนอราคา และค่าแรง ดูได้ด้วย PIN เจ้าของ</span><button type="button" class="link" data-owner style="min-height:36px">ใส่ PIN เจ้าของ</button></div>');
+  }
+  function vResults() {
+    var g = F.search(index(), S.seQ, 200);
+    if (!g.length) return empty('ไม่พบ “' + e(S.seQ) + '”', isOwner() ? 'ลองพิมพ์สั้นลง หรือสะกดแบบอื่น' : 'ลองพิมพ์สั้นลง — ใบเสนอราคาและค่าแรงต้องใช้ PIN เจ้าของ');
+    return (g[0].typo ? '<span class="sub">ไม่พบคำที่ตรงเป๊ะ แสดงคำที่ใกล้เคียง</span>' : '') + g.map(function (x) {
+      return '<section class="card" style="gap:0"><span class="b sub">' + x.icon + ' ' + e(x.label) + ' · ' + x.total + '</span>' + some('r-' + x.t, x.items, g.length === 1 ? 20 : 5, function (i) {
+        return '<button type="button" class="pick' + (i.x.off ? ' off' : '') + '" data-go="' + e(i.t) + '" data-id="' + e(i.id) + '"><span class="grow brk"><span class="b">' + e(i.title) + '</span><span class="sub">' + e(i.sub) + '</span></span><span aria-hidden="true">›</span></button>';
+      }) + '</section>';
+    }).join('');
+  }
+
+  // ----- details
+  function vShade(D, id) {
+    var s = F.shade(D, id);
+    if (!s.stock.length && !s.tx.length && !s.uses.length && !s.pos.length) return empty('ไม่พบรหัสสีนี้ครับ');
+    return stockCard(s.stock, s.qty) + (s.wait.length ? card('🚚 ค้างส่ง', s.wait.length, '<div>' + waitRows('wait', s.wait, true) + '</div>') : '') + useCard(s.uses) +
+      card('🎨 PO ที่สั่ง', s.pos.length, s.pos.length ? '<div>' + poRows('pos', s.pos) + '</div>' : '<span class="sub">ยังไม่เคยสั่ง</span>') +
+      s.paints.map(function (p, n) { return priceCard(p.name, p.brand, n); }).join('') + txCard(s.tx);
+  }
+  function vPaint(D, id) {
+    var p = F.paintInfo(D, id); if (!p) return empty('ไม่พบสีนี้ครับ');
+    var codes = Object.keys(p.codes);
+    return stockCard(p.stock, p.stock.reduce(function (n, r) { return n + r.q; }, 0)) + (p.wait.length ? card('🚚 ค้างส่ง', p.wait.length, '<div>' + waitRows('wait', p.wait, true) + '</div>') : '') + priceCard(p.name, p.brand, 0) + useCard(p.uses) +
+      (codes.length ? card('🎨 รหัสสีที่ใช้', codes.length, '<div class="chips">' + some('codes', codes, 12, function (c) { return linkTo('shade', c, p.codes[c], 'pill'); }) + '</div>') : '') +
+      card('📦 PO ที่สั่ง', p.pos.length, p.pos.length ? '<div>' + poRows('pos', p.pos) + '</div>' : '<span class="sub">ยังไม่เคยสั่ง</span>') + txCard(p.tx);
+  }
+  function vPO(D, id) {
+    var p = D.pos.filter(function (x) { return x.key === id; })[0]; if (!p) return empty('ไม่พบ PO นี้ครับ');
+    var late = p.status === 'สั่งแล้ว' ? F.lateDays(p) : 0;
+    return '<section class="card"><div class="sec">' + linkTo('site', p.site, '📍 ' + p.site) + '<span>' + lateTxt(late) + ' ' + tagSt(p.status) + '</span></div><div class="g3"><div class="grow"><span class="lb">บริษัทสี</span><span class="vl">' + e(p.brand || '-') + '</span></div><div class="grow"><span class="lb">สั่ง</span><span class="vl">' + e(A.thDate(p.ordered) || '-') + '</span></div>' +
+      '<div class="grow"><span class="lb">กำหนดส่ง</span><span class="vl">' + e(A.thDate(p.due) || '-') + '</span></div></div><span class="sub">ส่งที่ ' + e(p.to || '-') + (p.note ? '<br>หมายเหตุ: ' + e(p.note) : '') + '</span></section>' +
+      card('รายการ', p.items.length, '<div>' + p.items.map(function (i) {
+        var have = p.status === 'รอสั่ง' ? F.inStock(D, i, p.brand) : 0, c = F.code(i.code);
+        return line('<span class="b">' + e(i.product) + '</span>', '<b>' + A.fmt(i.qty) + '</b><div class="sub">' + e(i.size) + '</div>', [i.code ? (/\d/.test(c) && c.length > 2 ? linkTo('shade', c, i.code) : e(i.code)) : '', i.shipped ? '✓ ส่งแล้ว' : 'ยังไม่ส่ง', have ? '<span class="tag cheap">มีสต็อก ' + A.fmt(have) + '</span>' : ''].filter(Boolean).join(' · '));
+      }).join('') + '</div>');
+  }
+  function quoteRow(g) {
+    var q = g.top; return line(linkTo('quote', g.id, q.no) + (q.x ? ' <span class="tag urg">ยกเลิก</span>' : ''), '<b>฿' + A.baht(q.tot) + '</b><div class="sub">รวม VAT</div>', [e(A.thDate(q.d)), e(q.subj), g.old.length ? 'แก้ไข ' + g.old.length + ' ครั้ง' : ''].filter(Boolean).join(' · '), q.x ? 'off' : '');
+  }
+  function vQuote(D, id) {
+    if (!isOwner()) return ownerLock('ใบเสนอราคา');
+    var g = quoteById(id); if (!g) return empty('ไม่พบใบเสนอราคานี้ครับ'); var q = g.top;
+    return '<section class="card"><div class="sec">' + linkTo('site', q.s, '📍 ' + q.s) + (q.x ? '<span class="tag urg">ยกเลิก</span>' : '') + '</div><div class="g2"><div class="stat"><span class="lb">ก่อน VAT</span><b>฿' + A.baht(q.net) + '</b></div><div class="stat"><span class="lb">รวม VAT</span><b>฿' + A.baht(q.tot) + '</b></div></div>' +
+      '<div class="g3"><div class="grow"><span class="lb">วันที่</span><span class="vl">' + e(A.thDate(q.d) || '-') + '</span></div><div class="grow"><span class="lb">เรียน</span><span class="vl">' + e(q.who || '-') + '</span></div><div class="grow"><span class="lb">รายการ</span><span class="vl">' + A.fmt(q.n) + '</span></div></div>' + (q.subj ? '<span class="sub">' + e(q.subj) + '</span>' : '') + '</section>' +
+      (q.file ? card('📄 ไฟล์', null, '<span class="brk">' + e(q.file) + '</span><button type="button" class="pill" data-copy="' + e(q.file) + '" style="align-self:flex-start">คัดลอกชื่อไฟล์</button><span class="sub">ไฟล์อยู่ใน BeeStation: เปิดแอป BeeFiles แล้ววางชื่อในช่องค้นหา</span>') : '') +
+      (g.old.length ? card('ฉบับก่อนหน้า', g.old.length, '<div>' + g.old.map(function (o) { return line('<span class="b">' + e(o.no) + '</span>', '<b>฿' + A.baht(o.tot) + '</b>', e(A.thDate(o.d))); }).join('') + '</div>') : '');
+  }
+  function weekTxt(w) { var d = w.split('-').map(Number), n = new Date(Date.UTC(d[0], d[1] - 1, d[2] + 6)).toISOString().slice(0, 10); return A.thDate(w) + ' – ' + A.thDate(n); }
+  function loadWage(key, what) {
+    if (S.wg[key]) return S.wg[key];
+    var o = S.wg[key] = { loading: true };
+    A.wages(A.getPin(), what).then(function (d) { o.loading = false; o.d = d; }, function (err) { o.loading = false; o.err = err.message; }).then(function () { if (S.tab === 'se' && S.seT) { var y = main.scrollTop; renderSEBody(); main.scrollTop = y; } });
+    return o;
+  }
+  function wageState(key, o) { return o.loading ? '<span class="sub">กำลังโหลดค่าแรง… (ราว 5–10 วินาที)</span>' : '<span class="err">' + e(o.err) + '</span><button type="button" class="more" data-retry="' + e(key) + '">ลองใหม่</button>'; }
+  function wageSite(name, max) {
+    var key = 's:' + name, o = loadWage(key, { site: name });
+    if (!o.d) return card('💰 ค่าแรง', null, wageState(key, o));
+    var d = o.d, t = d.total; if (!d.weeks.length) return card('💰 ค่าแรง', null, '<span class="sub">ไม่มีบันทึกค่าแรงของไซท์นี้</span>');
+    return card('💰 ค่าแรง', null, '<div class="g2"><div class="stat"><span class="lb">สะสมทั้งหมด</span><b>฿' + A.baht(Math.round(t.pay)) + '</b></div><div class="stat"><span class="lb">แรงงาน</span><b>' + A.fmt(t.days) + ' วัน</b></div></div><span class="sub">' + e(A.thDate(t.from)) + ' – ' + e(A.thDate(t.to)) + ' · ' + t.people + ' คน · OT ' + A.fmt(t.ot) + ' ชม. · ยอด = ค่าแรง + OT ก่อนบวก/หักรายการอื่น</span><div>' +
+      some('wk', d.weeks, max, function (w) {
+        var k = key + w.w, open = S.wgOpen[k];
+        return line(w.ppl ? '<button type="button" class="link" data-week="' + e(k) + '" aria-expanded="' + !!open + '">' + e(weekTxt(w.w)) + (open ? ' ▾' : ' ›') + '</button>' : '<span class="b">' + e(weekTxt(w.w)) + '</span>', '<b>฿' + A.baht(Math.round(w.pay)) + '</b>', w.people + ' คน · ' + A.fmt(w.days) + ' วัน · OT ' + A.fmt(w.ot) + ' ชม.') +
+          (open ? '<div style="padding-left:12px;background:var(--subtle);border-radius:8px;padding-right:12px">' + w.ppl.map(function (x) { return line(linkTo('worker', x.id, x.id + ' ' + x.name), '<b>฿' + A.baht(x.pay) + '</b>', A.fmt(x.days) + ' วัน · OT ' + A.fmt(x.ot) + ' ชม.'); }).join('') + '</div>' : '');
+      }) + '</div>');
+  }
+  function vWage(D, id) { return isOwner() ? linkTo('site', id, '📍 ดูข้อมูลไซท์ทั้งหมด ›') + wageSite(id, 12) : ownerLock('ค่าแรง'); }
+  function vWorker(D, id) {
+    if (!isOwner()) return ownerLock('ข้อมูลคนงาน');
+    var w = (D.workers || []).filter(function (x) { return x.id === id; })[0] || { id: id, name: '', s: '' }, key = 'w:' + id, o = loadWage(key, { worker: id });
+    return '<section class="card"><div class="sec"><span class="b">' + e(w.name || w.nick || id) + '</span><span class="tag" style="background:var(--bg);color:var(--dim)">' + (w.on ? 'ทำงาน' : 'ไม่ทำงานแล้ว') + '</span></div>' + (w.s ? '<span class="sub">ไซท์ปัจจุบันในทะเบียน: ' + linkTo('site', w.s, w.s) + '</span>' : '') + '</section>' +
+      card('💰 ค่าแรงรายสัปดาห์', null, !o.d ? wageState(key, o) : o.d.weeks.length ? '<div>' + some('ww', o.d.weeks, 8, function (x) {
+        return line('<span class="b">' + e(weekTxt(x.w)) + '</span>', '<b>฿' + A.baht(x.net) + '</b><div class="sub">สุทธิ</div>', e(x.sites.join(', ')) + '<br>' + A.fmt(x.days) + ' วัน · OT ' + A.fmt(x.ot) + ' ชม. · ค่าแรง+OT ฿' + A.baht(x.pay) + (Math.abs(x.net - x.pay) >= 1 ? ' · อื่นๆ ' + (x.net > x.pay ? '+' : '−') + A.baht(Math.round(Math.abs(x.net - x.pay) * 100) / 100) : ''));
+      }) + '</div>' : '<span class="sub">ไม่มีบันทึกค่าแรง</span>');
+  }
+  function vSite(D, name) {
+    var s = F.site(D, name), i = s.info, codes = {}, stk = {};
+    s.uses.forEach(function (u) { if (/\d/.test(u.c) && F.code(u.c).length > 2) codes[F.code(u.c)] = u.c; });
+    var kpi = function (l, n, c) { return '<div class="kpi"><span class="lb b">' + l + '</span><span class="n"' + (c ? ' style="color:' + c + '"' : '') + '>' + A.fmt(n) + '</span></div>'; };
+    return '<div class="g3">' + kpi('PO ทั้งหมด', s.pos.length) + kpi('ค้างส่ง', s.wait.length, s.wait.length ? 'var(--bad)' : '') + (isOwner() ? kpi('ใบเสนอราคา', s.quotes.length) : kpi('รหัสสี', Object.keys(codes).length)) + '</div>' +
+      (i.client || i.address || s.drops.length ? '<section class="card"><span class="sub">' + e([i.active ? 'เปิดอยู่' : 'ปิดแล้ว', i.client, i.code].filter(Boolean).join(' · ')) + (i.address ? '<br>' + e(i.address) : '') + '</span>' + s.drops.map(function (d) {
+        return d.geo ? '<a href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(d.geo) + '">📍 จุดส่ง: ' + e(d.name) + '</a>' : '<span class="sub">📍 จุดส่ง: ' + e(d.name) + '</span>'; }).join('') + '</section>' : '') +
+      (s.wait.length ? card('🚚 ค้างส่ง', s.wait.length, '<div>' + waitRows('wait', s.wait) + '</div>') : '') +
+      (isOwner() ? card('📄 ใบเสนอราคา', s.quotes.length, s.quotes.length ? '<div>' + some('qt', s.quotes, 5, quoteRow) + '</div>' : '<span class="sub">ไม่มีในทะเบียน</span>') + wageSite(name, 5)
+        : card('📄 ใบเสนอราคา / 💰 ค่าแรง', null, '<span class="sub">' + LOCK + ' ดูได้เฉพาะเจ้าของ</span>', '<button type="button" class="link" data-owner>ใส่ PIN</button>')) +
+      card('📦 PO', s.pos.length, s.pos.length ? '<div>' + poRows('pos', s.pos.map(function (p) { return { p: p, items: p.items }; })) + '</div>' : '<span class="sub">ยังไม่มี PO</span>') +
+      (Object.keys(codes).length ? card('🎨 รหัสสีที่ใช้', Object.keys(codes).length, '<div class="chips">' + some('codes', Object.keys(codes), 15, function (c) { return linkTo('shade', c, codes[c], 'pill'); }) + '</div>') : '') +
+      (isOwner() && s.prices.length ? card('🏷️ ราคาสี', s.prices.length, '<div>' + some('sp', s.prices, 5, function (x) { return line('<span class="b">' + e(x.product) + '</span>', '<b>฿' + A.baht(x.price) + '</b><div class="sub">' + e(x.size || '-') + '</div>', e(x.brand) + ' · ' + e(dateTxt(x.date))); }) + '</div>') : '') +
+      (isOwner() && s.workers.length ? card('👷 คนงานที่ไซท์นี้ (ตามทะเบียน)', s.workers.length, '<div class="chips">' + some('wks', s.workers, 12, function (w) { return linkTo('worker', w.id, w.id + ' ' + (w.nick || w.name), 'pill'); }) + '</div>') : '') + txCard(s.tx);
+  }
+
   // ---------- router ----------
-  var R = { po: renderPO, db: renderDB, pc: renderPC, pr: renderPR };
+  var R = { se: renderSE, po: renderPO, db: renderDB, pc: renderPC, pr: renderPR };
   function hashTab() { return location.hash.slice(1).split('/')[0]; }
   function go(tab, noHistory) {
-    if (!R[tab]) tab = 'po';
+    if (!R[tab]) tab = 'se';
     S.tab = tab;
     document.querySelectorAll('nav [data-tab]').forEach(function (b) {
       var on = b.getAttribute('data-tab') === tab; b.classList.toggle('on', on);
@@ -363,15 +601,19 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
     });
     if (!S.data) { main.innerHTML = empty('กำลังโหลดข้อมูล…'); return; }
     if (tab === 'pr') readPrHash();
-    R[tab](); main.scrollTop = 0;
-    if (!noHistory && hashTab() !== tab) location.hash = tab === 'pr' ? prHash(S.prMode, S.prSel) : tab;
+    if (tab === 'se') { var was = S.seT + S.seId; readSeHash(); if (was !== S.seT + S.seId) S.seMore = {}; }
+    var act = document.activeElement, typing = act && act.id === 'q-se' ? act.selectionStart : null;
+    R[tab](); if (typing === null) main.scrollTop = 0;
+    else { var q = document.getElementById('q-se'); if (q) { q.focus(); try { q.setSelectionRange(typing, typing); } catch (err) { /* not supported */ } } }   // background refresh must not stop the typing
+    if (!noHistory && hashTab() !== tab) location.hash = tab === 'pr' ? prHash(S.prMode, S.prSel) : tab === 'se' ? seHash(S.seT, S.seId) : tab;
   }
   document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () {
     var t = b.getAttribute('data-tab');
     if (t === 'pr' && S.tab === 'pr' && S.prSel) { location.hash = prHash(S.prMode); return; }   // tap again = back to the list
+    if (t === 'se' && S.tab === 'se' && S.seT) { location.hash = seHash(); return; }
     go(t);
   }; });
-  window.addEventListener('hashchange', function () { var t = hashTab(); if (t !== S.tab || t === 'pr') go(t, true); });
+  window.addEventListener('hashchange', function () { var t = hashTab(); if (t !== S.tab || t === 'pr' || t === 'se') go(t, true); });
 
   // ---------- app update (no APK reinstall) ----------
   // version.json is written by scripts/deploy-web.sh on every deploy.
@@ -408,7 +650,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   window.AAP_checkUpdate = checkUpdate; // debug
 
   // start: show last data instantly, then refresh in the background
-  S.tab = R[hashTab()] ? hashTab() : 'po';
+  S.tab = R[hashTab()] ? hashTab() : 'se';
   S.data = A.cached();
   if (!A.getPin()) renderLogin();
   else { go(S.tab, true); refresh(false); }

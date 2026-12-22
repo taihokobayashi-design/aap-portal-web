@@ -1,9 +1,9 @@
 /* AAP-Portal service worker: network-first, so a new deploy shows on the next open;
    falls back to the last downloaded copy when the phone is offline. */
 'use strict';
-var BUILD = '261222.1036-c65cb0e';
+var BUILD = '261222.1101-95e2ccc';
 var CACHE = 'aap-' + BUILD;
-var CORE = ['./', './index.html', './app.js'];
+var CORE = ['./', './index.html', './app.js', './search.js'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));

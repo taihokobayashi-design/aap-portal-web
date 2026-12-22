@@ -4,7 +4,7 @@
 
   // Google Apps Script web app (gas/Code.gs) — real data from POList + AAP · ฐานข้อมูลกลาง
   var API_URL = 'https://script.google.com/macros/s/AKfycbxAyybUUKiDVoMPItPAsSQ4raUOS4tow0y4aiq5UMBa_4Q9A7-qzgkLKu2i9s4vHzP4/exec';
-  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data';
+  var LS_PIN = 'aap.pin', LS_DATA = 'aap.data', LS_RECENT = 'aap.recent', LS_PINS = 'aap.pins';
 
   var STATUS = {
     'รอสั่ง': { bg: '#fef3c7', fg: '#92400e', n: 1 },
@@ -126,6 +126,26 @@
   }
   function saveCache(d) { var s = store(); if (s) try { s.setItem(LS_DATA, JSON.stringify(d)); } catch (e) { /* quota */ } }
 
+  // recent searches and pinned items: lists of {t, id, title} kept on this phone only
+  function getList(k) { var s = store(); try { var l = JSON.parse((s && s.getItem(k)) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function setList(k, l) { var s = store(); if (s) try { s.setItem(k, JSON.stringify(l)); } catch (e) { /* quota */ } }
+  function sameItem(a, b) { return a.t === b.t && a.id === b.id; }
+  function recent() { return getList(LS_RECENT); }
+  function addRecent(x) { setList(LS_RECENT, [x].concat(recent().filter(function (y) { return !sameItem(x, y); })).slice(0, 8)); }
+  function clearRecent() { setList(LS_RECENT, []); }
+  function pins() { return getList(LS_PINS); }
+  function isPinned(x) { return pins().some(function (y) { return sameItem(x, y); }); }
+  function togglePin(x) { var on = isPinned(x), l = pins().filter(function (y) { return !sameItem(x, y); }); setList(LS_PINS, on ? l : l.concat([x]).slice(-12)); return !on; }
+
+  /** Owner only: wages of one site or one worker. Never stored on the phone. */
+  function wages(pin, what, opts) {
+    opts = opts || {};
+    return (opts.fetch || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ pin: pin, action: 'wages', site: what.site || '', worker: what.worker || '' }) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (d) { if (!d || d.ok !== true || !Array.isArray(d.weeks)) { var e = new Error((d && d.message) || 'โหลดค่าแรงไม่สำเร็จ'); e.code = d && d.error; throw e; } return d; });
+  }
+
   /** POST {pin} → payload. text/plain avoids a CORS preflight on Apps Script. */
   function load(pin, opts) {
     opts = opts || {};
@@ -146,7 +166,7 @@
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
     thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, priceSites: priceSites, priceProducts: priceProducts, newestFirst: newestFirst, hit: hit, baht: baht, fmt: fmt, esc: esc,
     isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
-    validPayload: validPayload, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load,
+    validPayload: validPayload, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
