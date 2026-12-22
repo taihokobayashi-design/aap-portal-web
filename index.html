@@ -51,7 +51,7 @@ main{flex:1;overflow-y:auto;padding:14px 12px 24px;display:flex;flex-direction:c
 .ic{width:44px;height:44px;border-radius:8px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:#fff}
 .ini{width:40px;height:40px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
 .empty{text-align:center;padding:32px 16px}
-nav{background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
+nav{background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px calc(10px + env(safe-area-inset-bottom))}
 nav button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;border:0;background:none;color:var(--dim);font-size:11px;font-weight:600}
 nav button .e{font-size:20px;line-height:1.2}
 nav button.on{color:var(--ink);font-weight:700}
@@ -72,6 +72,14 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
 .err{color:var(--bad);font-size:13px;min-height:20px}
 .sw.none{background:repeating-linear-gradient(45deg,#f5f7fa,#f5f7fa 6px,#e3e8f0 6px,#e3e8f0 12px)}
 .chk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim);min-height:36px}
+.seg.two{grid-template-columns:repeat(2,1fr)}
+.pick{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:10px 0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);text-align:left;font-size:14px}
+.pick:first-of-type{border-top:0}
+.price{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+.price b{font-size:17px}
+.prow{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:0}
+.new{background:#e7f5ee;color:#166534}
 </style>
 </head>
 <body>
@@ -82,10 +90,11 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
     <button type="button" data-tab="po"><span class="e">🎨</span>PO สั่งสี</button>
     <button type="button" data-tab="db"><span class="e">🗂️</span>ฐานข้อมูลกลาง</button>
     <button type="button" data-tab="pc"><span class="e">🪣</span>สีของโครงการ</button>
+    <button type="button" data-tab="pr"><span class="e">🏷️</span>ราคาสี</button>
   </nav>
 </div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261204.1608-48b4e21';</script>
+<script>window.AAP_BUILD = '261222.1036-c65cb0e';</script>
 <script src="app.js"></script>
 <script>
 (function () {
@@ -97,7 +106,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   var REFRESH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
   var VER = /^__/.test(window.AAP_BUILD || '__') ? 'เวอร์ชันในเครื่อง' : 'v' + window.AAP_BUILD;
 
-  var S = { tab: 'po', poF: 'all', poQ: '', open: {}, dbTab: 'sites', dbQ: '', showClosed: false, site: 0, data: null, loading: false };
+  var S = { tab: 'po', poF: 'all', poQ: '', open: {}, dbTab: 'sites', dbQ: '', showClosed: false, site: 0, prMode: 'site', prSel: '', prQ: '', data: null, loading: false };
   var hdr = document.getElementById('hdr'), main = document.getElementById('main'), nav = document.querySelector('nav');
 
   function toast(msg, isErr) {
@@ -272,8 +281,79 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       }).join('') + '</section>';
   }
 
+  // ---------- 4. ราคาสี: choose by project or by paint ----------
+  var BACK_IC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1f2a37" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+  function prHash(mode, sel) { return '#pr/' + mode + (sel ? '/' + encodeURIComponent(sel) : ''); }
+  /** "pr/site/KM8" → state, so the phone's back button returns to the list */
+  function readPrHash() {
+    var p = location.hash.slice(1).split('/');
+    if (p[0] !== 'pr') return;
+    if (p[1] !== 'site' && p[1] !== 'paint') { p[1] = S.prMode; p[2] = ''; }   // plain "#pr" = the list
+    var sel = ''; try { sel = p[2] ? decodeURIComponent(p[2]) : ''; } catch (err) { sel = ''; }
+    if (S.prMode !== p[1] || S.prSel !== sel) S.prQ = '';
+    S.prMode = p[1]; S.prSel = sel;
+  }
+  function dateTxt(d) { return d ? 'ใบราคา ' + A.thDate(d) : 'ไม่ทราบวันที่ใบราคา'; }
+  function renderPR() {
+    var seg = [['site', 'เลือกจากโครงการ'], ['paint', 'เลือกจากสี']], sel = S.prSel;
+    var name = S.prMode === 'paint' ? sel.split('|').slice(1).join('|') : sel;
+    var head = sel
+      ? '<div class="title"><button type="button" class="iconbtn" id="prback" aria-label="กลับ">' + BACK_IC + '</button><div class="grow"><h1>' + e(name) + '</h1><span class="sub">' +
+        (S.prMode === 'site' ? 'ราคาสีของโครงการนี้' : e(sel.split('|')[0]) + ' · ราคาแต่ละโครงการ ใหม่สุดก่อน') + '</span></div></div>'
+      : title('🏷️', 'ราคาสี', e(updatedLabel())) + '<div class="seg two" role="tablist">' + seg.map(function (t) {
+        return '<button type="button" role="tab" aria-selected="' + (S.prMode === t[0]) + '" class="' + (S.prMode === t[0] ? 'on' : '') + '" data-pm="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var ph = sel ? (S.prMode === 'site' ? 'ค้นหาสีในโครงการนี้' : 'ค้นหาโครงการ') : (S.prMode === 'site' ? 'ค้นหาโครงการ' : 'ค้นหาชื่อสี, ยี่ห้อ');
+    hdr.innerHTML = head + search('q-pr', ph, S.prQ);
+    hdr.querySelectorAll('[data-pm]').forEach(function (b) { b.onclick = function () { location.hash = prHash(b.getAttribute('data-pm')); }; });
+    var bk = document.getElementById('prback'); if (bk) bk.onclick = function () { location.hash = prHash(S.prMode); };
+    bindSearch('q-pr', 'prQ', renderPRList); bindRefresh();
+    renderPRList();
+  }
+  function priceCell(x) {
+    return '<div class="price"><b>฿' + A.baht(x.price) + '</b><div class="sub">' + e(x.size || 'ไม่ระบุขนาด') + '</div></div>';
+  }
+  function oldTxt(x) {
+    return x.old && x.old.length ? '<span class="sub">ราคาเดิม ' + x.old.map(function (o) { return '฿' + A.baht(o.price) + (o.date ? ' (' + e(A.thDate(o.date)) + ')' : ''); }).join(', ') + '</span>' : '';
+  }
+  function renderPRList() {
+    var P = S.data.prices, html = '';
+    if (!P) { main.innerHTML = empty('ยังไม่มีข้อมูลราคาสี', 'แตะ ↻ เพื่อโหลดข้อมูลใหม่'); return; }
+    if (S.prMode === 'site' && !S.prSel) {
+      var groups = A.groupBy(A.priceSites(P, S.prQ).map(function (s) { s.g = s.active ? 'โครงการที่เปิดอยู่' : 'โครงการอื่น'; return s; }), 'g');
+      html = groups.map(function (g) {
+        return '<section class="card" style="gap:0"><span class="b sub">' + g.key + ' · ' + g.items.length + '</span>' + g.items.map(function (s) {
+          return '<button type="button" class="pick" data-sel="' + e(s.site) + '"><span class="grow"><span class="b">' + e(s.site) + '</span><span class="sub">' + s.count + ' รายการ' + (s.date ? ' · ล่าสุด ' + e(A.thDate(s.date)) : '') + '</span></span><span aria-hidden="true">›</span></button>';
+        }).join('') + '</section>';
+      }).join('');
+    } else if (S.prMode === 'paint' && !S.prSel) {
+      html = A.groupBy(A.priceProducts(P, S.prQ), 'brand').map(function (g) {
+        return '<section class="card" style="gap:0"><span class="b sub">' + e(g.key) + ' · ' + g.items.length + '</span>' + g.items.map(function (p) {
+          return '<button type="button" class="pick" data-sel="' + e(p.key) + '"><span class="grow"><span class="b">' + e(p.product) + '</span><span class="sub">' + p.sites + ' โครงการ · ' + e(p.latest.site) + (p.latest.date ? ' ' + e(A.thDate(p.latest.date)) : '') + '</span></span>' + priceCell(p.latest) + '</button>';
+        }).join('') + '</section>';
+      }).join('');
+    } else if (S.prMode === 'site') {
+      var list = P.filter(function (x) { return x.site === S.prSel && A.hit(S.prQ, [x.brand, x.product, x.size]); })
+        .sort(function (a, b) { return a.product.localeCompare(b.product, 'th') || String(a.size).localeCompare(String(b.size)) || a.price - b.price; });
+      html = A.groupBy(list, 'brand').map(function (g) {
+        return '<section class="card" style="gap:0"><span class="b sub">' + e(g.key) + ' · ' + g.items.length + '</span>' + g.items.map(function (x) {
+          return '<div class="prow"><div class="grow"><span class="b">' + e(x.product) + '</span><span class="sub">' + e(dateTxt(x.date)) + '</span>' + oldTxt(x) + (x.note ? '<span class="sub">' + e(x.note) + '</span>' : '') + '</div>' + priceCell(x) + '</div>';
+        }).join('') + '</section>';
+      }).join('');
+    } else {
+      var rows = A.newestFirst(P.filter(function (x) { return x.brand + '|' + x.product === S.prSel; }));
+      var top = rows.length ? rows[0].date : '';
+      rows = rows.filter(function (x) { return A.hit(S.prQ, [x.site]); });
+      html = rows.length ? '<section class="card" style="gap:0">' + rows.map(function (x) {
+        return '<div class="prow"><div class="grow"><span class="b">' + e(x.site) + (top && x.date === top ? ' <span class="tag new">ล่าสุด</span>' : '') + '</span><span class="sub">' + e(dateTxt(x.date)) + '</span>' + oldTxt(x) + (x.note ? '<span class="sub">' + e(x.note) + '</span>' : '') + '</div>' + priceCell(x) + '</div>';
+      }).join('') + '</section>' : '';
+    }
+    main.innerHTML = html || empty('ไม่พบราคาสีครับ', 'ลองเปลี่ยนคำค้นหา');
+    main.querySelectorAll('[data-sel]').forEach(function (b) { b.onclick = function () { location.hash = prHash(S.prMode, b.getAttribute('data-sel')); }; });
+  }
+
   // ---------- router ----------
-  var R = { po: renderPO, db: renderDB, pc: renderPC };
+  var R = { po: renderPO, db: renderDB, pc: renderPC, pr: renderPR };
+  function hashTab() { return location.hash.slice(1).split('/')[0]; }
   function go(tab, noHistory) {
     if (!R[tab]) tab = 'po';
     S.tab = tab;
@@ -282,11 +362,16 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     if (!S.data) { main.innerHTML = empty('กำลังโหลดข้อมูล…'); return; }
+    if (tab === 'pr') readPrHash();
     R[tab](); main.scrollTop = 0;
-    if (!noHistory && location.hash !== '#' + tab) location.hash = tab;
+    if (!noHistory && hashTab() !== tab) location.hash = tab === 'pr' ? prHash(S.prMode, S.prSel) : tab;
   }
-  document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () { go(b.getAttribute('data-tab')); }; });
-  window.addEventListener('hashchange', function () { var t = location.hash.slice(1); if (t !== S.tab) go(t, true); });
+  document.querySelectorAll('nav [data-tab]').forEach(function (b) { b.onclick = function () {
+    var t = b.getAttribute('data-tab');
+    if (t === 'pr' && S.tab === 'pr' && S.prSel) { location.hash = prHash(S.prMode); return; }   // tap again = back to the list
+    go(t);
+  }; });
+  window.addEventListener('hashchange', function () { var t = hashTab(); if (t !== S.tab || t === 'pr') go(t, true); });
 
   // ---------- app update (no APK reinstall) ----------
   // version.json is written by scripts/deploy-web.sh on every deploy.
@@ -323,7 +408,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   window.AAP_checkUpdate = checkUpdate; // debug
 
   // start: show last data instantly, then refresh in the background
-  S.tab = R[location.hash.slice(1)] ? location.hash.slice(1) : 'po';
+  S.tab = R[hashTab()] ? hashTab() : 'po';
   S.data = A.cached();
   if (!A.getPin()) renderLogin();
   else { go(S.tab, true); refresh(false); }

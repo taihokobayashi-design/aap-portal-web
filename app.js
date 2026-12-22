@@ -65,6 +65,36 @@
     return order.map(function (k) { return { key: k, items: out[k] }; });
   }
 
+  // ---------- paint prices ----------
+  function hit(q, fields) { q = norm(q); return !q || q.split(/\s+/).every(function (w) { return fields.some(function (f) { return norm(f).indexOf(w) !== -1; }); }); }
+  function byText(a, b) { return String(a).localeCompare(String(b), 'th'); }
+
+  /** Sites that have prices: open sites first. The search matches the site name. */
+  function priceSites(prices, query) {
+    return groupBy(prices || [], 'site').filter(function (g) { return hit(query, [g.key]); })
+      .map(function (g) { return { site: g.key, active: !!g.items[0].active, count: g.items.length, date: g.items.reduce(function (m, x) { return x.date > m ? x.date : m; }, '') }; })
+      .sort(function (a, b) { return (b.active - a.active) || byText(a.site, b.site); });
+  }
+
+  /** Paints that have prices, with the newest price of any site. The search matches brand + name. */
+  function priceProducts(prices, query) {
+    var map = {}, order = [];
+    (prices || []).forEach(function (x) {
+      var k = x.brand + '|' + x.product;
+      if (!map[k]) { map[k] = { key: k, brand: x.brand, product: x.product, items: [] }; order.push(k); }
+      map[k].items.push(x);
+    });
+    return order.map(function (k) {
+      var p = map[k]; p.items = newestFirst(p.items); p.latest = p.items[0];
+      p.sites = groupBy(p.items, 'site').length; return p;
+    }).filter(function (p) { return hit(query, [p.brand, p.product]); })
+      .sort(function (a, b) { return byText(a.brand, b.brand) || byText(a.product, b.product); });
+  }
+  function newestFirst(list) {
+    return list.slice().sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || byText(a.site, b.site) || a.price - b.price; });
+  }
+  function baht(n) { return Number(n).toLocaleString('en-US', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 }); }
+
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
 
   function esc(s) {
@@ -114,7 +144,7 @@
 
   var api = {
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
-    thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, fmt: fmt, esc: esc,
+    thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, priceSites: priceSites, priceProducts: priceProducts, newestFirst: newestFirst, hit: hit, baht: baht, fmt: fmt, esc: esc,
     isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
     validPayload: validPayload, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
