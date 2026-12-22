@@ -119,9 +119,10 @@
     (D.tx || []).forEach(function (r) { sh(r.c, r.p, r.s); });
     (D.uses || []).forEach(function (r) { sh(r.c, r.p, r.s); });
     (D.pos || []).forEach(function (p) { p.items.forEach(function (i) { sh(i.code, i.product, p.site); }); });
-    Object.keys(shades).forEach(function (k) { var e = shades[k], q = stockOfShade(D, k); add('shade', k, e.raw, [q ? 'สต็อก ' + A.fmt(q) + ' ถัง' : 'ไม่มีสต็อก', Object.keys(e.s).slice(0, 2).join(', ')].filter(Boolean).join(' · '), [k, e.raw], { q: q }); });
+    Object.keys(shades).forEach(function (k) { var e = shades[k], q = stockOfShade(D, k); add('shade', k, e.raw, [q ? 'สต็อก ' + A.fmt(q) + ' ถัง' : 'ไม่มีสต็อก', Object.keys(e.s).length ? 'ใช้ที่ ' + Object.keys(e.s).slice(0, 2).join(', ') + (Object.keys(e.s).length > 2 ? ' +' + (Object.keys(e.s).length - 2) : '') : ''].filter(Boolean).join(' · '), [k, e.raw], { q: q }); });
 
-    paints(D).forEach(function (p) { add('paint', p.id, p.label, [p.brand, p.q ? 'สต็อก ' + A.fmt(p.q) + ' ถัง' : ''].filter(Boolean).join(' · '), [p.label, p.brand + ' ' + p.label].concat(p.names.slice(0, 6)), { q: p.q }); });
+    var sitesOf = siteCounter(D);
+    paints(D).forEach(function (p) { var n = sitesOf(p.names[0], p.brand); add('paint', p.id, p.label, [p.brand, n ? 'ใช้ ' + n + ' ไซท์' : '', p.q ? 'สต็อก ' + A.fmt(p.q) + ' ถัง' : ''].filter(Boolean).join(' · '), [p.label, p.brand + ' ' + p.label].concat(p.names.slice(0, 6)), { q: p.q }); });
 
     (D.pos || []).forEach(function (p) {
       add('po', p.key, 'PO ' + (p.no || '(ร่าง)') + ' · ' + p.site, [p.status, p.brand, p.items.length + ' รายการ'].filter(Boolean).join(' · '),
@@ -170,6 +171,38 @@
     return A.newestFirst(list).map(function (x) { var k = sq(x.product + x.size); return { x: x, low: Object.keys(cnt[k]).length > 1 && x.price === min[k] }; });
   }
 
+  function isSite(s) { return !!s && !/^(ออฟฟิศ|โกดัง|-)$/.test(s); }
+  /** Fast site count per paint for the index: names are compared once, not once per row */
+  function siteCounter(D) {
+    var by = {}, add = function (p, b, s) { if (!isSite(s)) return; var k = b + '|' + p; (by[k] = by[k] || { P: paint(p), b: b, s: {} }).s[s] = 1; };
+    (D.uses || []).forEach(function (r) { add(r.p, '', r.s); });
+    (D.pos || []).forEach(function (p) { if (p.status !== 'รอสั่ง') p.items.forEach(function (i) { add(i.product, brand(p.brand), p.site); }); });
+    (D.tx || []).forEach(function (r) { if (/นำออก|เบิก/.test(r.t)) add(r.p, brand(r.b), r.s); });
+    var list = Object.keys(by).map(function (k) { return by[k]; });
+    return function (name, br) { var P = paint(name), all = {}; list.forEach(function (x) { if (same(P, br, x.P, x.b)) for (var s in x.s) all[s] = 1; }); return Object.keys(all).length; };
+  }
+  /** Where a paint / colour is used, one row per site: สีโครงการ (colour tables + quotations) joined with POs and stock taken out */
+  function usage(D, test) {
+    var map = {}, open = {}, out = [];
+    (D.sites || []).forEach(function (s) { open[s.name] = s.active; });
+    var at = function (s) { if (!isSite(s)) return null; if (!map[s]) { map[s] = { s: s, on: !!open[s], codes: {}, areas: [], prods: [], ordered: {}, out: 0 }; out.push(map[s]); } return map[s]; };
+    var put = function (u, p, c) { var l = paint(p).label; if (u.prods.indexOf(l) === -1) u.prods.push(l); if (/\d/.test(code(c))) u.codes[code(c)] = String(c).trim(); };
+    (D.uses || []).forEach(function (r) { if (!test(r.p, '', r.c)) return; var u = at(r.s); if (!u) return; put(u, r.p, r.c); r.a.forEach(function (x) { if (u.areas.indexOf(x) === -1) u.areas.push(x); }); });
+    (D.pos || []).forEach(function (p) { if (p.status === 'รอสั่ง') return; p.items.forEach(function (i) { if (!test(i.product, p.brand, i.code)) return; var u = at(p.site); if (!u) return; put(u, i.product, i.code); var z = String(i.size).replace(/\s+/g, ''); u.ordered[z] = (u.ordered[z] || 0) + i.qty; }); });
+    (D.tx || []).forEach(function (r) { if (!/นำออก|เบิก/.test(r.t) || !test(r.p, r.b, r.c)) return; var u = at(r.s); if (!u) return; put(u, r.p, r.c); u.out += r.q; });
+    return out.sort(function (a, b) { return (b.on ? 1 : 0) - (a.on ? 1 : 0) || a.s.localeCompare(b.s, 'th'); });
+  }
+  function usageOfPaint(D, name, br) { var P = paint(name); return usage(D, function (n, b) { return same(P, br, paint(n), b); }); }
+  function usageOfShade(D, k) { return usage(D, function (n, b, c) { return code(c) === k; }); }
+  /** What belongs under one PO item in the tree */
+  function itemInfo(D, p, i) {
+    var P = paint(i.product), c = code(i.code), areas = [];
+    (D.uses || []).forEach(function (r) { if (r.s === p.site && code(r.c) === c && same(P, p.brand, paint(r.p), '')) r.a.forEach(function (x) { if (areas.indexOf(x) === -1) areas.push(x); }); });
+    var pr = (D.prices || []).filter(function (x) { return x.site === p.site && sq(x.size) === sq(i.size) && same(P, p.brand, paint(x.product), x.brand); })[0];
+    var others = usage(D, function (n, b, cc) { return code(cc) === c && same(P, p.brand, paint(n), b); }).map(function (u) { return u.s; }).filter(function (s) { return s !== p.site; });
+    return { have: inStock(D, i, p.brand), areas: areas, price: pr ? pr.price : 0, others: others };
+  }
+
   function shade(D, k, now) {
     var prods = {}, order = [], hit = function (c) { return code(c) === k; };
     var note = function (p, b) { var l = paint(p).label; if (!prods[l]) { prods[l] = { name: p, label: l, brand: '' }; order.push(l); } if (b && !prods[l].brand) prods[l].brand = brand(b); };
@@ -177,7 +210,7 @@
     var pos = (D.pos || []).filter(function (p) { return p.items.some(function (i) { return hit(i.code); }); }).map(function (p) { return { p: p, items: p.items.filter(function (i) { return hit(i.code); }) }; });
     stock.forEach(function (r) { note(r.p, r.b); }); tx.forEach(function (r) { note(r.p, r.b); }); pos.forEach(function (x) { x.items.forEach(function (i) { note(i.product, x.p.brand); }); }); uses.forEach(function (r) { note(r.p, ''); });
     var raw = (stock[0] || tx[0] || uses[0] || {}).c || (pos[0] && pos[0].items[0].code) || k;
-    return { id: k, raw: raw, stock: stock, tx: tx, uses: uses, pos: pos, wait: openItems(D, function (p, i) { return hit(i.code); }, now), paints: order.map(function (l) { return prods[l]; }), qty: stock.reduce(function (n, r) { return n + r.q; }, 0) };
+    return { id: k, raw: raw, sites: usageOfShade(D, k), stock: stock, tx: tx, uses: uses, pos: pos, wait: openItems(D, function (p, i) { return hit(i.code); }, now), paints: order.map(function (l) { return prods[l]; }), qty: stock.reduce(function (n, r) { return n + r.q; }, 0) };
   }
 
   /** One entry per paint (brand + name), joined over every sheet */
@@ -203,7 +236,7 @@
     var P = paint(e.names[0]), m = function (n, b) { return same(P, e.brand, paint(n), b); };
     var uses = (D.uses || []).filter(function (r) { return m(r.p, ''); }), codes = {};
     uses.forEach(function (r) { if (code(r.c)) codes[code(r.c)] = r.c; });
-    return { id: id, label: e.label, brand: e.brand, name: e.names[0], stock: (D.stock || []).filter(function (r) { return m(r.p, r.b); }), tx: (D.tx || []).filter(function (r) { return m(r.p, r.b); }), uses: uses, codes: codes,
+    return { id: id, label: e.label, brand: e.brand, name: e.names[0], sites: usageOfPaint(D, e.names[0], e.brand), stock: (D.stock || []).filter(function (r) { return m(r.p, r.b); }), tx: (D.tx || []).filter(function (r) { return m(r.p, r.b); }), uses: uses, codes: codes,
       pos: (D.pos || []).filter(function (p) { return p.items.some(function (i) { return m(i.product, p.brand); }); }).map(function (p) { return { p: p, items: p.items.filter(function (i) { return m(i.product, p.brand); }) }; }),
       wait: openItems(D, function (p, i) { return m(i.product, p.brand); }, now), prices: pricesFor(D, e.names[0], e.brand) };
   }
@@ -234,7 +267,7 @@
   }
 
   var api = { sq: sq, code: code, initials: initials, dist: dist, paint: paint, same: same, build: build, search: search, TYPES: TYPES, overdue: overdue, pricesFor: pricesFor, shade: shade, paints: paints, paintInfo: paintInfo,
-    quoteGroups: quoteGroups, site: site, inStock: inStock, lateDays: lateDays };
+    quoteGroups: quoteGroups, site: site, inStock: inStock, usageOfPaint: usageOfPaint, usageOfShade: usageOfShade, itemInfo: itemInfo, lateDays: lateDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.AAPS = api;
 })(typeof window !== 'undefined' ? window : globalThis);

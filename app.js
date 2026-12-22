@@ -145,7 +145,7 @@
   function wages(pin, what, opts) {
     opts = opts || {};
     return (opts.fetch || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: cred(pin, { action: 'wages', site: what.site || '', worker: what.worker || '' }) })
+      body: cred(pin, { action: 'wages', site: what.site || '', worker: what.worker || '', fresh: !!opts.fresh }) })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) { if (!d || d.ok !== true || !Array.isArray(d.weeks)) { var e = new Error((d && d.message) || 'โหลดค่าแรงไม่สำเร็จ'); e.code = d && d.error; throw e; } return d; });
   }
@@ -154,16 +154,17 @@
   function load(pin, opts) {
     opts = opts || {};
     if (/^__/.test(API_URL)) return Promise.reject(new Error('ยังไม่ได้ตั้งค่า API_URL'));
-    var fetchFn = opts.fetch || root.fetch;
-    return fetchFn(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    var fetchFn = opts.fetch || root.fetch, pre = !opts.fresh && root.AAP_PRE; root.AAP_PRE = null;   // the portal page starts this request before the screens are loaded
+    return pre ? pre.then(keep) : fetchFn(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: cred(pin, { fresh: !!opts.fresh }) })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-      .then(function (d) {
+      .then(keep);
+    function keep(d) {
         if (!d || d.ok !== true) { var e = new Error((d && d.message) || 'โหลดข้อมูลไม่สำเร็จ'); e.code = d && d.error; throw e; }
         if (!validPayload(d)) throw new Error('ข้อมูลที่ได้รับไม่ครบ');
         saveCache(d);
         return d;
-      });
+    }
   }
 
   var api = {
