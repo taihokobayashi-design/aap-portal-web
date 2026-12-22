@@ -1,12 +1,12 @@
 /* AAP-Portal service worker: network-first, so a new deploy shows on the next open;
    falls back to the last downloaded copy when the phone is offline. */
 'use strict';
-var BUILD = '261222.1101-95e2ccc';
+var BUILD = '261222.1110-a7dd3aa';
 var CACHE = 'aap-' + BUILD;
-var CORE = ['./', './index.html', './app.js', './search.js'];
+var CORE = ['./', './index.html', './app.js?v=261222.1110-a7dd3aa', './search.js?v=261222.1110-a7dd3aa'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(CORE.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {

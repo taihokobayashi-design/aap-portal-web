@@ -109,9 +109,16 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   </nav>
 </div>
 <div id="toast" class="toast" role="status"></div>
-<script>window.AAP_BUILD = '261222.1101-95e2ccc';</script>
-<script src="app.js"></script>
-<script src="search.js"></script>
+<script>window.AAP_BUILD = '261222.1110-a7dd3aa';
+// never leave a blank screen: say what went wrong and offer a clean reload
+window.addEventListener('error', function (ev) {
+  var m = document.querySelector('main'); if (!m || m.children.length) return;
+  m.innerHTML = '<div class="card empty"><span class="b">เปิดหน้านี้ไม่สำเร็จ</span><span class="sub"></span><button type="button" class="cta" style="background:var(--ink)">โหลดใหม่</button></div>';
+  m.querySelector('.sub').textContent = ev.message || '';
+  m.querySelector('button').onclick = function () { if (window.AAP_TOKEN) location.reload(); else location.replace('index.html?v=' + Date.now()); };
+});</script>
+<script src="app.js?v=261222.1110-a7dd3aa"></script>
+<script src="search.js?v=261222.1110-a7dd3aa"></script>
 <script>
 (function () {
   'use strict';
@@ -149,7 +156,13 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   function empty(msg, sub) { return '<div class="card empty"><span class="b">' + msg + '</span>' + (sub ? '<span class="sub">' + sub + '</span>' : '') + '</div>'; }
 
   // ---------- PIN login ----------
+  var PORTAL = !!A.portal();
+  if (PORTAL) {     // inside the portal the other screens have their own menu entries
+    ['po', 'db', 'pc'].forEach(function (t) { nav.querySelector('[data-tab="' + t + '"]').remove(); });
+    nav.style.gridTemplateColumns = 'repeat(2,1fr)';
+  }
   function renderLogin(msg, canCancel) {
+    if (PORTAL) { main.innerHTML = empty('กรุณาเข้าสู่ระบบพอร์ทัลใหม่', 'ออกจากระบบแล้วเข้าใหม่ จากนั้นเปิดเมนูนี้อีกครั้ง'); return; }
     nav.style.display = 'none';
     hdr.innerHTML = '<div class="title">' + MARK + '<div class="grow"><h1>AAP-Portal</h1><span class="sub">' + e(VER) + '</span></div></div>';
     main.innerHTML = '<form class="login" id="login"><div class="grow" style="gap:4px"><span class="b" style="font-size:17px">ใส่ PIN เพื่อเข้าใช้งาน</span>' +
@@ -163,7 +176,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       ev.preventDefault();
       var pin = document.getElementById('pin').value.trim();
       document.getElementById('pinerr').textContent = 'กำลังตรวจสอบ…';
-      A.load(pin, { fresh: true }).then(function (d) { A.setPin(pin); S.data = d; S.wg = {}; nav.style.display = ''; go(S.tab, true); toast(d.role === 'owner' ? 'เข้าโหมดเจ้าของแล้ว' : 'เข้าใช้งานแล้ว'); })
+      A.load(pin, { fresh: true }).then(function (d) { A.setPin(pin); S.data = d; S.wg = {}; nav.style.display = ''; go(S.tab, true); toast(d.role === 'owner' && d.ownerReady ? 'เข้าโหมดเจ้าของแล้ว' : 'เข้าใช้งานแล้ว'); })
         .catch(function (err) { document.getElementById('pinerr').textContent = err.message; });
     };
     setTimeout(function () { var p = document.getElementById('pin'); if (p) p.focus(); }, 50);
@@ -182,6 +195,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       if (fresh) toast('อัปเดตข้อมูลแล้ว');
     }).catch(function (err) {
       S.loading = false; if (b) b.style.opacity = '';
+      if (err.code === 'auth') { renderLogin(); return; }
       if (err.code === 'pin') { A.setPin(''); renderLogin('PIN เปลี่ยนแล้ว กรุณาใส่ใหม่'); return; }
       if (S.data) toast('ออฟไลน์ — แสดงข้อมูลล่าสุดที่เคยโหลด (' + err.message + ')', true);
       else main.innerHTML = empty('โหลดข้อมูลไม่ได้', e(err.message) + ' — แตะ ↻ เพื่อลองใหม่');
@@ -377,9 +391,9 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   function isOwner() { return S.data && S.data.role === 'owner'; }
   function ownerLock(what) {
     return '<div class="card empty"><span class="b">' + LOCK + ' ' + e(what) + 'ดูได้เฉพาะเจ้าของ</span><span class="sub">' +
-      (S.data && S.data.ownerReady === false ? 'ยังไม่ได้ตั้ง PIN เจ้าของในระบบ' : 'ใส่ PIN เจ้าของเพื่อดูข้อมูลนี้') + '</span><button type="button" class="cta" data-owner style="background:var(--ink)">ใส่ PIN เจ้าของ</button></div>';
+      (S.data && S.data.ownerReady === false ? (PORTAL ? 'ต้องเข้าพอร์ทัลด้วยบัญชีผู้บริหาร' : 'ยังไม่ได้ตั้ง PIN เจ้าของในระบบ') : 'ใส่ PIN เจ้าของเพื่อดูข้อมูลนี้') + '</span><button type="button" class="cta" data-owner style="background:var(--ink)">ใส่ PIN เจ้าของ</button></div>';
   }
-  function bindLock() { main.querySelectorAll('[data-owner]').forEach(function (b) { b.onclick = function () { renderLogin('', true); }; }); }
+  function bindLock() { main.querySelectorAll('[data-owner]').forEach(function (b) { if (PORTAL) b.remove(); else b.onclick = function () { renderLogin('', true); }; }); }
 
   function seHash(t, id) { return '#se' + (t ? '/' + t + '/' + encodeURIComponent(id) : ''); }
   function readSeHash() {
@@ -414,7 +428,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       document.getElementById('sepin').onclick = function () { toast(A.togglePin(me) ? 'ปักหมุดแล้ว' : 'เอาหมุดออกแล้ว'); renderSE(); };
       if (S.data) A.addRecent(me);
     } else {
-      hdr.innerHTML = title('🔍', 'ค้นหา', e((isOwner() ? 'โหมดเจ้าของ · ' : '') + updatedLabel())) +
+      hdr.innerHTML = title('🔍', 'ค้นหา', e((isOwner() && S.data.ownerReady ? 'โหมดเจ้าของ · ' : '') + updatedLabel())) +
         '<label class="search big">' + SEARCH_IC + '<span class="sr">ค้นหาทุกอย่าง</span><input id="q-se" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="รหัสสี, ไซท์, PO, ใบเสนอราคา…" value="' + e(S.seQ) + '"></label>';
       var el = document.getElementById('q-se');
       el.addEventListener('input', function () { S.seQ = el.value; S.seMore = {}; renderSEBody(); main.scrollTop = 0; });
@@ -497,11 +511,11 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
       (pins.length ? card('📌 ปักหมุด', null, '<div class="chips">' + pins.map(chip).join('') + '</div>') : '') +
       (rec.length ? card('🕘 ดูล่าสุด', null, '<div class="chips">' + rec.map(chip).join('') + '</div>', '<button type="button" class="link" id="clr">ล้าง</button>') : '') +
       '<div class="card"><span class="b">พิมพ์อะไรก็ได้ ไม่ต้องพิมพ์จบ</span><span class="sub">เช่น <b>K70</b> รหัสสี · <b>Rangbu</b> ไซท์ · <b>2569/04</b> เลข PO' + (isOwner() ? ' · <b>QU-RBP</b> ใบเสนอราคา · <b>002</b> คนงาน' : '') + '<br>กดไมค์บนคีย์บอร์ดเพื่อพูดแทนพิมพ์ได้</span></div>' +
-      (isOwner() ? '' : '<div class="card"><span class="sub">' + LOCK + ' ราคาสี ใบเสนอราคา และค่าแรง ดูได้ด้วย PIN เจ้าของ</span><button type="button" class="link" data-owner style="min-height:36px">ใส่ PIN เจ้าของ</button></div>');
+      (isOwner() ? '' : '<div class="card"><span class="sub">' + LOCK + ' ราคาสี ใบเสนอราคา และค่าแรง ' + (PORTAL ? 'ดูได้เฉพาะผู้บริหาร' : 'ดูได้ด้วย PIN เจ้าของ') + '</span><button type="button" class="link" data-owner style="min-height:36px">ใส่ PIN เจ้าของ</button></div>');
   }
   function vResults() {
     var g = F.search(index(), S.seQ, 200);
-    if (!g.length) return empty('ไม่พบ “' + e(S.seQ) + '”', isOwner() ? 'ลองพิมพ์สั้นลง หรือสะกดแบบอื่น' : 'ลองพิมพ์สั้นลง — ใบเสนอราคาและค่าแรงต้องใช้ PIN เจ้าของ');
+    if (!g.length) return empty('ไม่พบ “' + e(S.seQ) + '”', isOwner() || PORTAL ? 'ลองพิมพ์สั้นลง หรือสะกดแบบอื่น' : 'ลองพิมพ์สั้นลง — ใบเสนอราคาและค่าแรงต้องใช้ PIN เจ้าของ');
     return (g[0].typo ? '<span class="sub">ไม่พบคำที่ตรงเป๊ะ แสดงคำที่ใกล้เคียง</span>' : '') + g.map(function (x) {
       return '<section class="card" style="gap:0"><span class="b sub">' + x.icon + ' ' + e(x.label) + ' · ' + x.total + '</span>' + some('r-' + x.t, x.items, g.length === 1 ? 20 : 5, function (i) {
         return '<button type="button" class="pick' + (i.x.off ? ' off' : '') + '" data-go="' + e(i.t) + '" data-id="' + e(i.id) + '"><span class="grow brk"><span class="b">' + e(i.title) + '</span><span class="sub">' + e(i.sub) + '</span></span><span aria-hidden="true">›</span></button>';
@@ -619,6 +633,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   // version.json is written by scripts/deploy-web.sh on every deploy.
   var updating = false;
   function checkUpdate(manual) {
+    if (PORTAL) return Promise.resolve(false);      // the portal page always loads the newest screens
     if (updating || location.protocol !== 'https:') {
       if (manual && location.protocol !== 'https:') toast('ตอนนี้ใช้เวอร์ชันในเครื่อง — ปิดแอปแล้วเปิดใหม่ตอนมีเน็ต', true);
       return Promise.resolve(false);
@@ -655,7 +670,7 @@ nav button.on::after{content:"";width:20px;height:3px;border-radius:999px;backgr
   if (!A.getPin()) renderLogin();
   else { go(S.tab, true); refresh(false); }
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if (!PORTAL && 'serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').then(function (reg) { console.log('[AAP] service worker ok, scope=' + reg.scope); })
       .catch(function (err) { console.error('[AAP] service worker failed: ' + err); });
   }

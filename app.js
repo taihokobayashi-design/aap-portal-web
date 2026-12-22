@@ -118,13 +118,17 @@
 
   // ---------- storage + network ----------
   function store() { try { return root.localStorage; } catch (e) { return null; } }
-  function getPin() { var s = store(); return s ? s.getItem(LS_PIN) || '' : ''; }
-  function setPin(p) { var s = store(); if (s) { if (p) s.setItem(LS_PIN, p); else s.removeItem(LS_PIN); } }
+  // opened from the AK-ANAN PORTAL menu: the portal's login token replaces the PIN
+  function portal() { return String(root.AAP_TOKEN || ''); }
+  function cred(pin, more) { var o = portal() ? { t: portal() } : { pin: pin }; Object.keys(more).forEach(function (k) { o[k] = more[k]; }); return JSON.stringify(o); }
+  function dataKey() { return LS_DATA + (portal() ? '.' + portal().split('.')[0] : ''); }     // separate copy per portal user
+  function getPin() { if (portal()) return 'portal'; var s = store(); return s ? s.getItem(LS_PIN) || '' : ''; }
+  function setPin(p) { if (portal()) return; var s = store(); if (s) { if (p) s.setItem(LS_PIN, p); else s.removeItem(LS_PIN); } }
   function cached() {
     var s = store(); if (!s) return null;
-    try { var d = JSON.parse(s.getItem(LS_DATA) || 'null'); return validPayload(d) ? d : null; } catch (e) { return null; }
+    try { var d = JSON.parse(s.getItem(dataKey()) || 'null'); return validPayload(d) ? d : null; } catch (e) { return null; }
   }
-  function saveCache(d) { var s = store(); if (s) try { s.setItem(LS_DATA, JSON.stringify(d)); } catch (e) { /* quota */ } }
+  function saveCache(d) { var s = store(); if (s) try { s.setItem(dataKey(), JSON.stringify(d)); } catch (e) { /* quota */ } }
 
   // recent searches and pinned items: lists of {t, id, title} kept on this phone only
   function getList(k) { var s = store(); try { var l = JSON.parse((s && s.getItem(k)) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
@@ -141,7 +145,7 @@
   function wages(pin, what, opts) {
     opts = opts || {};
     return (opts.fetch || root.fetch)(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ pin: pin, action: 'wages', site: what.site || '', worker: what.worker || '' }) })
+      body: cred(pin, { action: 'wages', site: what.site || '', worker: what.worker || '' }) })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) { if (!d || d.ok !== true || !Array.isArray(d.weeks)) { var e = new Error((d && d.message) || 'โหลดค่าแรงไม่สำเร็จ'); e.code = d && d.error; throw e; } return d; });
   }
@@ -152,7 +156,7 @@
     if (/^__/.test(API_URL)) return Promise.reject(new Error('ยังไม่ได้ตั้งค่า API_URL'));
     var fetchFn = opts.fetch || root.fetch;
     return fetchFn(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ pin: pin, fresh: !!opts.fresh }) })
+      body: cred(pin, { fresh: !!opts.fresh }) })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (d) {
         if (!d || d.ok !== true) { var e = new Error((d && d.message) || 'โหลดข้อมูลไม่สำเร็จ'); e.code = d && d.error; throw e; }
@@ -166,7 +170,7 @@
     STATUS: STATUS, API_URL: API_URL, filterPOs: filterPOs, countByStatus: countByStatus, openPoCount: openPoCount,
     thDate: thDate, daysUntil: daysUntil, colorSummary: colorSummary, groupBy: groupBy, priceSites: priceSites, priceProducts: priceProducts, newestFirst: newestFirst, hit: hit, baht: baht, fmt: fmt, esc: esc,
     isNewBuild: isNewBuild, reloadPage: function (u) { api._reload(u); }, _reload: reloadPage,
-    validPayload: validPayload, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
+    validPayload: validPayload, portal: portal, getPin: getPin, setPin: setPin, cached: cached, saveCache: saveCache, load: load, wages: wages, recent: recent, addRecent: addRecent, clearRecent: clearRecent, pins: pins, isPinned: isPinned, togglePin: togglePin,
     _setApiUrl: function (u) { API_URL = u; api.API_URL = u; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
